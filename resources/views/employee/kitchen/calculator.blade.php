@@ -848,9 +848,16 @@ window.KcCategories = @json($categories);
 <div class="kc-wrap">
 
     {{-- Back nav --}}
+    @php $kcFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) request('from')) ? request('from') : null; @endphp
+    @if($kcFrom)
+    <a href="{{ route('employee.kitchen.schedule', ['date' => $kcFrom]) }}" class="kc-back">
+        <i class="bi bi-arrow-left"></i> Kitchen schedule
+    </a>
+    @else
     <a href="{{ route('employee.dashboard') }}" class="kc-back">
         <i class="bi bi-arrow-left"></i> Dashboard
     </a>
+    @endif
 
     <h1 class="kc-page-title">Kitchen calculator</h1>
     <p class="kc-page-sub">Select a recipe and enter the number of people to scale ingredients automatically.</p>

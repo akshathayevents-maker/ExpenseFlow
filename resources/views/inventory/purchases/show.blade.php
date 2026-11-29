@@ -134,6 +134,31 @@
 .pu-send-r input{width:18px;height:18px;accent-color:var(--ef-gold)}
 .pu-send-msg{flex-basis:100%;font-size:.78rem;color:var(--ef-muted)}
 @media (max-width:639.98px){.pu-send-a{width:100%;display:grid;grid-template-columns:1fr 1fr}.pu-send-a .ic-btn{justify-content:center;min-height:44px}.pu-send-r{grid-column:1/-1}}
+
+/* ── redesign: brand gold for "awaiting", hero header, receive-first ── */
+.pu-next[data-tone=info]{--c:var(--ef-gold)}
+.pu-hero{display:flex;flex-direction:column;gap:12px}
+.pu-hero.--recv{padding:18px 20px;border-radius:20px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)))}
+.pu-hero.--recv h1{color:#fff}
+.pu-hero.--recv .pu-head p,.pu-hero.--recv .pu-head p a{color:rgba(255,255,255,.7)}
+.pu-hero.--recv .pu-ref{color:#fff}
+.pu-hero.--recv .pu-next{background:rgba(255,255,255,.07);border-color:color-mix(in srgb,var(--ef-gold) 45%,transparent);border-left-color:var(--ef-gold);box-shadow:none}
+.pu-hero.--recv .pu-next-b small,.pu-hero.--recv .pu-next-b span{color:rgba(255,255,255,.7)}
+.pu-hero.--recv .pu-next-b b{color:var(--ef-gold-hi)}
+.pu-hero.--recv .pu-next-ico{color:var(--ef-ink)}
+#act-receive>*{border:3px solid var(--ef-gold)!important;border-radius:18px!important;box-shadow:0 10px 28px color-mix(in srgb,var(--ef-gold) 18%,transparent)}
+.pu-send{padding:10px 14px!important;gap:10px!important}
+.pu-send-t small{font-size:.72rem}
+.pu-fold{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-bg-subtle)}
+.pu-fold>summary{display:flex;align-items:center;gap:8px;padding:12px 16px;cursor:pointer;list-style:none;font-weight:800;font-size:.88rem;color:var(--ef-ink-2)}
+.pu-fold>summary::-webkit-details-marker{display:none}
+.pu-fold>summary span{flex:1;font-weight:600;font-size:.78rem;color:var(--ef-muted)}
+.pu-fold[open]>summary .bi-chevron-down{transform:rotate(180deg)}
+.pu-fold>.pu-panel{margin:0 10px 10px}
+.pu-k [data-k=none] strong{color:var(--ef-muted)}
+@media (max-width:639.98px){.pu-hero.--recv{padding:14px}.pu-hero.--recv .pu-next-b span{display:none}}
+.pu-hero.--recv .pu-next-btn{background:var(--ef-gold);color:var(--ef-ink);border-color:var(--ef-gold)}
+.pu-hero.--recv .ic-chip{background:rgba(255,255,255,.92);border-color:transparent}
 </style>
 @endpush
 
@@ -174,9 +199,11 @@
         default => ['neutral', 'bi-slash-circle', ucfirst($st), '', null, null],
     };
     [$nTone, $nIcon, $nStage, $nSay, $nBtn, $nWho] = $next;
+    $recvMode = $u->can('receive', $purchase) && in_array($st, ['approved', 'partially_received'], true);
     $lineTxt = ['done' => 'Received', 'part' => 'Partly', 'due' => 'Due', 'short' => 'Short — closed'];
 @endphp
     <a class="ic-back" href="{{ route('inventory.purchases.index') }}"><i class="bi bi-arrow-left"></i> Purchases</a>
+    <div class="pu-hero {{ $recvMode ? '--recv' : '' }}">
     <header class="pu-head">
         <div class="pu-tt">
             <h1>{{ $purchase->supplierLabel() }}</h1>
@@ -196,6 +223,7 @@
         </div>
         @if($nBtn)<a class="pu-next-btn" href="{{ $nBtn[1] }}">{{ $nBtn[0] }} <i class="bi bi-arrow-down"></i></a>@endif
     </section>
+    </div>
     @if($u->can('price', $purchase) && $missingPrice && $nStage !== 'Prices missing')
         <a class="ic-banner" href="#missing-prices" style="text-decoration:none;color:inherit;border-color:var(--ef-gold)"><i class="bi bi-exclamation-triangle-fill" style="color:var(--ef-gold)"></i>
             <span><b>Prices missing</b> — goods were received without a rate, so the total shows ₹0. Tap to enter them.</span></a>
@@ -211,7 +239,7 @@
                 ."\n\nPlease send the bill with rates. Thank you.";
         @endphp
         <section class="pu-send" data-send data-pdf="{{ route('inventory.purchases.order-pdf', $purchase) }}" data-name="Order-{{ $purchase->reference() }}.pdf">
-            <div class="pu-send-t"><i class="bi bi-send-check"></i><div><b>Send this order to the shop</b><small>PDF list with English + Tamil names, quantities and a column for the shop's rates.</small></div></div>
+            <div class="pu-send-t"><i class="bi bi-send-check"></i><div><b>Send this order to the shop</b><small>English + Tamil list</small></div></div>
             <div class="pu-send-a">
                 <button type="button" class="ic-btn ic-btn--dark" data-share><i class="bi bi-share"></i> Share PDF</button>
                 <a class="ic-btn pu-wa" target="_blank" rel="noopener" href="https://wa.me/{{ $waPhone }}?text={{ rawurlencode($waText) }}"><i class="bi bi-whatsapp"></i> WhatsApp</a>
@@ -223,8 +251,15 @@
         </section>
     @endif
 
+    @can('receive', $purchase)
+        <div id="act-receive">@include('inventory.purchases._quick-receive')</div>
+    @elseif(in_array($purchase->status, ['approved', 'partially_received'], true))
+        <div class="ic-card"><p class="ic-note" style="margin:0"><i class="bi bi-hourglass-split"></i> Waiting for the storekeeper to receive the goods. Stock and the final amount are updated when they do.</p></div>
+    @endcan
+
     <div class="pu-grid">
     <div class="pu-main">
+    @if($recvMode)<details class="pu-fold"><summary><i class="bi bi-basket"></i> Order details <span>{{ $items->count() }} {{ Str::plural('item', $items->count()) }} · {{ $nDone }} received</span><i class="bi bi-chevron-down"></i></summary>@endif
     {{-- items with their receiving status --}}
     <section class="pu-panel">
         <div class="pu-ph"><h2><i class="bi bi-basket"></i> Items</h2><span>{{ $nDone }} of {{ $items->count() }} received</span></div>
@@ -248,6 +283,7 @@
         @endforeach
         <div class="pu-tot"><span>Items ₹{{ number_format((float) $purchase->subtotal, 2) }}</span><span>Tax ₹{{ number_format((float) $purchase->tax_amount, 2) }}</span><span>Discount ₹{{ number_format((float) $purchase->discount_amount, 2) }}</span><b>Grand total ₹{{ number_format((float) $purchase->grand_total, 2) }}</b></div>
     </section>
+    @if($recvMode)</details>@endif
 
     @if($purchase->receipts->isNotEmpty())
         <section class="pu-panel pu-receipts">
@@ -337,11 +373,6 @@
         </form>
     @endif
 
-    @can('receive', $purchase)
-        <div id="act-receive">@include('inventory.purchases._quick-receive')</div>
-    @elseif(in_array($purchase->status, ['approved', 'partially_received'], true))
-        <div class="ic-card"><p class="ic-note" style="margin:0"><i class="bi bi-hourglass-split"></i> Waiting for the storekeeper to receive the goods. Stock and the final amount are updated when they do.</p></div>
-    @endcan
 
     </div>{{-- /pu-main --}}
     <aside class="pu-side">
@@ -349,7 +380,7 @@
     {{-- key facts --}}
     <div class="pu-k">
         <div><small>Total</small><strong>₹{{ number_format((float) $purchase->grand_total, 2) }}</strong><span>items ₹{{ number_format((float) $purchase->subtotal, 0) }}@if((float) $purchase->tax_amount) · tax ₹{{ number_format((float) $purchase->tax_amount, 0) }}@endif @if((float) $purchase->discount_amount) · −₹{{ number_format((float) $purchase->discount_amount, 0) }}@endif</span></div>
-        <div data-k="{{ $due > 0 ? 'due' : 'paid' }}"><small>Payment</small><strong>{{ $due > 0 ? '₹'.number_format($due, 0).' due' : 'Paid' }}</strong><span>{{ \App\Models\Purchase::PAYMENT_MODES[$purchase->payment_mode] ?? 'mode not set' }} · paid ₹{{ number_format((float) $purchase->amount_paid, 0) }}</span></div>
+        <div data-k="{{ $due > 0 ? 'due' : ((float) $purchase->grand_total > 0 ? 'paid' : 'none') }}"><small>Payment</small><strong>{{ $due > 0 ? '₹'.number_format($due, 0).' due' : ((float) $purchase->grand_total > 0 ? 'Paid' : 'Not billed') }}</strong><span>{{ \App\Models\Purchase::PAYMENT_MODES[$purchase->payment_mode] ?? 'mode not set' }} · paid ₹{{ number_format((float) $purchase->amount_paid, 0) }}</span></div>
         <div data-k="{{ $nDue ? 'due' : 'ok' }}"><small>Received</small><strong>{{ $nDone }} / {{ $items->count() }} items</strong><span>{{ $nDue ? $nDue.' still due' : 'all in' }}</span></div>
         <div data-k="{{ $hasBill ? 'ok' : 'miss' }}"><small>Bill</small><strong>{{ $hasBill ? 'Attached' : 'Not attached' }}</strong><span>{{ $purchase->invoice_number ? 'No. '.$purchase->invoice_number : ($liveReceipts->pluck('bill_number')->filter()->first() ? 'No. '.$liveReceipts->pluck('bill_number')->filter()->first() : 'no bill number') }}</span></div>
     </div>

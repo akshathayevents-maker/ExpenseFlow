@@ -41,6 +41,19 @@ it('matches bill lines to ordered items and reports differences', function () {
         ->and($out['unmatched'][0]['name'])->toBe('Sugar');
 });
 
+it('suggests a catalogue item for bill lines that are not on the order', function () {
+    [, $p] = scanPurchase();
+    $sugar = icItem('Sugar', 'kg', 0);
+    $out = app(BillMatchService::class)->match($p, ['items' => [
+        ['item_name' => 'SUGAR', 'quantity' => 2, 'unit_price' => 0, 'total' => 90],
+        ['item_name' => 'Zqxw Unknown', 'quantity' => 1, 'unit_price' => 10],
+    ]]);
+
+    expect($out['unmatched'][0]['suggest'])->toBe(['id' => $sugar->id, 'name' => 'Sugar', 'unit' => 'kg'])
+        ->and($out['unmatched'][0]['rate'])->toBe(45.0)          // derived from total / qty
+        ->and($out['unmatched'][1]['suggest'])->toBeNull();
+});
+
 it('scan endpoint runs OCR, saves nothing and needs receive permission', function () {
     Storage::fake('private');
     [$admin, $p] = scanPurchase();

@@ -178,11 +178,14 @@ class DashboardController extends Controller
         $needsAttention = $attentionItems->filter(fn ($item) => $item['count'] > 0)->values();
         $needsActionTotal = $attentionItems->sum('count');
 
-        $recentRequests = ExpenseRequest::with(['category', 'requester'])
-            ->orderByRaw("CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END")
-            ->latest()
-            ->limit(6)
-            ->get();
+        // business picture (same numbers as Business insights) — the dashboard leads with this, not expenses
+        $insights = app(\App\Services\BusinessInsightsService::class);
+        $period = $insights->period('month');
+        $month = $insights->summary($period['from'], $period['to']);
+        $position = $insights->position();
+        $upcoming = HallBooking::whereBetween('booking_date', [today()->addDay()->toDateString(), today()->addDays(7)->toDateString()])
+            ->where('status', '!=', 'cancelled')->orderBy('booking_date')->orderBy('start_time')->limit(5)
+            ->get(['id', 'booking_type', 'service_location', 'customer_name', 'event_type', 'booking_date', 'start_time', 'number_of_people', 'total_amount']);
 
         // Operations snapshot (halls, kitchen, store) — plain counts, same status values the modules use.
         $todayBookings = HallBooking::with(['hall:id,name', 'mealPlan:id,name'])
@@ -198,6 +201,10 @@ class DashboardController extends Controller
             'low_stock'        => InventoryItem::active()->where('minimum_stock', '>', 0)->whereColumn('current_stock', '<=', 'minimum_stock')->count(),
         ];
 
-        return view('admin.dashboard', compact('stats', 'recentRequests', 'needsAttention', 'needsActionTotal', 'attendanceToday', 'leaveToday', 'todayBookings', 'ops', 'attentionItems'));
+        // people & purchasing approvals first; expenses last (they are not the core of the business)
+        $order = ['plans', 'leave', 'advances', 'overtime', 'regularizations', 'wallets', 'expenses'];
+        $attentionItems = $attentionItems->sortBy(fn ($i) => array_search($i['key'], $order, true))->values();
+
+        return view('admin.dashboard', compact('stats', 'month', 'position', 'upcoming', 'needsAttention', 'needsActionTotal', 'attendanceToday', 'leaveToday', 'todayBookings', 'ops', 'attentionItems'));
     }
 }

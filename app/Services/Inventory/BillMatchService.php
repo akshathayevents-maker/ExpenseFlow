@@ -85,7 +85,23 @@ class BillMatchService
         }
 
         $unmatched = collect($data['items'] ?? [])->reject(fn ($r, $i) => isset($usedBill[$i]))
-            ->map(fn ($r) => ['name' => $r['item_name'] ?? '', 'quantity' => $r['quantity'] ?? null, 'rate' => $r['unit_price'] ?? null])->values()->all();
+            ->map(function ($r) {
+                $name = trim((string) ($r['item_name'] ?? ''));
+                $qty = (float) ($r['quantity'] ?? 0);
+                $rate = (float) ($r['unit_price'] ?? 0);
+                if ($rate <= 0 && $qty > 0 && (float) ($r['total'] ?? 0) > 0) {
+                    $rate = round((float) $r['total'] / $qty, 2);
+                }
+                // best catalogue guess so the user can add it as an extra item in one tap (they can change it)
+                $top = $name === '' ? null : ($this->search->search($name, 1)['results'][0] ?? null);
+
+                return [
+                    'name' => $name,
+                    'quantity' => $qty > 0 ? $qty : null,
+                    'rate' => $rate > 0 ? $rate : null,
+                    'suggest' => $top && $top['score'] >= 60 ? ['id' => $top['id'], 'name' => $top['name'], 'unit' => $top['unit']] : null,
+                ];
+            })->values()->all();
 
         return [
             'ok' => empty($data['ocr_message']),

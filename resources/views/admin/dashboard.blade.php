@@ -10,6 +10,8 @@
     $approvalRate = (int) round($stats['approved_total'] / $processed * 100);
     $prioTone = ['urgent' => 'bad', 'high' => 'warn', 'medium' => 'info', 'low' => 'muted'];
     $time = fn ($t) => $t ? \Illuminate\Support\Carbon::parse($t)->format('g:i A') : '—';
+    $rs = fn ($v) => abs($v) >= 100000 ? '₹'.number_format($v / 100000, 2).'L' : '₹'.number_format($v, 0);
+    $collectPct = $month['revenue'] > 0 ? min(100, round($month['collected'] / $month['revenue'] * 100)) : 0;
 @endphp
 
 @push('styles')
@@ -32,6 +34,37 @@
 .ad-btn.--main .bi{color:#f0c97a}
 @media (max-width:639.98px){.ad-acts{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ad-title h1{font-size:1.25rem}}
 
+/* premium hero */
+.ad-hero{display:flex;flex-direction:column;gap:16px;padding:22px 24px;border-radius:20px;color:#fff;position:relative;overflow:hidden;
+  background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--ef-gold) 28%,transparent) 0%,transparent 45%),linear-gradient(135deg,var(--ef-ink) 0%,color-mix(in srgb,var(--ef-emerald) 42%,var(--ef-ink)) 100%);box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
+.ad-hero-top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 18px}
+.ad-hero small{display:block;font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ef-gold-hi)}
+.ad-hero h1{margin:4px 0 0;font-size:1.75rem;font-weight:800;letter-spacing:-.02em;color:#fff}
+.ad-hero p{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.86rem;color:rgba(255,255,255,.78)}
+.ad-hero p .bi{color:var(--ef-gold-hi);margin-right:4px}
+.ad-hero p .--warn{color:#ffd28a;font-weight:800}
+.ad-hero-acts{display:flex;gap:8px;flex-wrap:wrap}
+.ad-hb{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:8px 15px;border-radius:12px;font-weight:800;font-size:.86rem;text-decoration:none;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;backdrop-filter:blur(4px)}
+.ad-hb:hover{color:#fff;background:rgba(255,255,255,.16)}
+.ad-hb.--gold{background:linear-gradient(180deg,var(--ef-gold-hi),var(--ef-gold));border-color:transparent;color:var(--ef-ink);box-shadow:0 6px 16px -6px color-mix(in srgb,var(--ef-gold) 70%,transparent)}
+.ad-hb.--gold:hover{color:var(--ef-ink);filter:brightness(1.05)}
+.ad-hero-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.12)}
+.ad-hero-kpis a{display:flex;flex-direction:column;gap:3px;padding:13px 15px;background:rgba(10,12,10,.28);text-decoration:none;color:#fff;min-width:0}
+.ad-hero-kpis a:hover{background:rgba(10,12,10,.18);color:#fff}
+.ad-hero-kpis small{font-size:.66rem;letter-spacing:.08em;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-hero-kpis b{font-size:1.45rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+.ad-hero-kpis span{font-size:.74rem;color:rgba(255,255,255,.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-hero-kpis .--alert b{color:#ffb4a8}
+.ad-hbar{display:block;height:4px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;margin:2px 0}
+.ad-hbar i{display:block;height:100%;background:var(--ef-gold-hi)}
+@media (max-width:1099.98px){.ad-hero-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:639.98px){.ad-hero{padding:16px}.ad-hero h1{font-size:1.3rem}.ad-hero-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ad-hero-kpis b{font-size:1.15rem}.ad-hero-acts{width:100%}.ad-hb{flex:1;justify-content:center}}
+.ad-hero-kpis a:last-child:nth-child(odd){grid-column:auto}
+@media (max-width:639.98px){.ad-hero-kpis a:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:1099.98px){.ad-q .ad-qi:last-child:nth-child(3n+1){grid-column:1/-1}}
+.ad-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:899.98px){.ad-two{grid-template-columns:1fr}}
+.ad-panel{box-shadow:var(--ef-shadow)}
 /* attention strip */
 .ad-q{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-border);overflow:hidden;box-shadow:0 1px 2px rgba(19,17,16,.04)}
 .ad-qi{position:relative;display:flex;flex-direction:column;gap:2px;padding:11px 14px;color:var(--ef-ink);text-decoration:none;min-width:0;background:linear-gradient(var(--tint,transparent),var(--tint,transparent)),var(--ef-surface)}
@@ -46,13 +79,13 @@
 @keyframes adPulse{0%,100%{opacity:1}50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.ad-qi.--hot small::after{animation:none}}
 .ad-qi.--hot::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc)}
-.ad-qi[data-k=expenses]{--acc:#9a6413;--tint:rgba(200,144,42,.08)}
-.ad-qi[data-k=overtime]{--acc:#2c5784;--tint:rgba(59,110,165,.06)}
-.ad-qi[data-k=advances]{--acc:#6b5bb5;--tint:rgba(107,91,181,.05)}
+.ad-qi[data-k=expenses]{--acc:var(--ef-bluegray);--tint:transparent}
+.ad-qi[data-k=overtime]{--acc:var(--ef-info);--tint:color-mix(in srgb,var(--ef-info) 6%,transparent)}
+.ad-qi[data-k=advances]{--acc:var(--ef-teal);--tint:color-mix(in srgb,var(--ef-teal) 6%,transparent)}
 .ad-qi[data-k=leave]{--acc:var(--ef-emerald);--tint:rgba(30,122,60,.05)}
-.ad-qi[data-k=regularizations]{--acc:#1f6f6a;--tint:rgba(31,111,106,.06)}
-.ad-qi[data-k=plans]{--acc:#b4531c;--tint:rgba(214,110,40,.07)}
-.ad-qi[data-k=wallets]{--acc:var(--ef-danger);--tint:rgba(192,57,43,.05)}
+.ad-qi[data-k=regularizations]{--acc:var(--ef-teal);--tint:color-mix(in srgb,var(--ef-teal) 6%,transparent)}
+.ad-qi[data-k=plans]{--acc:color-mix(in srgb,var(--ef-gold) 75%,#000);--tint:color-mix(in srgb,var(--ef-gold) 9%,transparent)}
+.ad-qi[data-k=wallets]{--acc:var(--ef-danger);--tint:color-mix(in srgb,var(--ef-danger) 5%,transparent)}
 /* all six stay visible (no swipe) — 3 × 2 on tablets and phones */
 @media (max-width:1299.98px){.ad-q{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:1099.98px){.ad-q{grid-template-columns:repeat(3,minmax(0,1fr))}.ad-qi{padding:8px 10px}.ad-qi strong{font-size:1.15rem}}
@@ -126,16 +159,25 @@ a.ad-kv:hover b{text-decoration:underline}
 @endpush
 
 <div class="ad">
-    <header class="ad-head">
-        <div class="ad-title">
-            <h1>{{ $greeting }}, {{ $name }}</h1>
-            <p>{{ now()->format('l, j F Y') }}
-                · @if($needsActionTotal > 0)<b class="--warn">{{ $needsActionTotal }} waiting for you</b>@else<b>all caught up</b>@endif
-                · {{ $ops['bookings_today'] }} {{ Str::plural('event', $ops['bookings_today']) }} today</p>
+    <header class="ad-hero">
+        <div class="ad-hero-top">
+            <div style="flex:1 1 300px;min-width:0">
+                <small>{{ now()->format('l, j F Y') }}</small>
+                <h1>{{ $greeting }}, {{ $name }}</h1>
+                <p><span><i class="bi bi-calendar-event"></i> {{ $ops['bookings_today'] }} {{ Str::plural('event', $ops['bookings_today']) }} today @if($ops['guests_today'])· {{ number_format($ops['guests_today']) }} guests @endif</span>
+                   <span class="{{ $needsActionTotal ? '--warn' : '' }}"><i class="bi bi-bell"></i> {{ $needsActionTotal ? $needsActionTotal.' waiting for you' : 'all caught up' }}</span></p>
+            </div>
+            <div class="ad-hero-acts">
+                <a href="{{ route('admin.analytics.index') }}" class="ad-hb"><i class="bi bi-graph-up-arrow"></i> Insights</a>
+                <a href="{{ route('hall.bookings.create') }}" class="ad-hb --gold"><i class="bi bi-plus-lg"></i> New booking</a>
+            </div>
         </div>
-        <div class="ad-acts">
-            <a href="{{ route('admin.expense-requests.index', ['status' => 'pending']) }}" class="ad-btn"><i class="bi bi-check2-square"></i> Review queue</a>
-            <a href="{{ route('hall.bookings.create') }}" class="ad-btn --main"><i class="bi bi-plus-lg"></i> New booking</a>
+        <div class="ad-hero-kpis">
+            <a href="{{ route('admin.analytics.index') }}"><small>Bookings · {{ now()->format('F') }}</small><b>{{ $rs($month['revenue']) }}</b><span>{{ $month['events'] }} {{ Str::plural('event', $month['events']) }}</span></a>
+            <a href="{{ route('admin.analytics.index') }}"><small>Collected</small><b>{{ $rs($month['collected']) }}</b><span class="ad-hbar"><i style="width:{{ $collectPct }}%"></i></span><span>{{ $collectPct }}% of bookings</span></a>
+            <a href="{{ route('admin.analytics.index') }}" class="{{ $position['receivable_past'] > 0 ? '--alert' : '' }}"><small>To collect</small><b>{{ $rs($position['receivable']) }}</b><span>{{ $rs($position['receivable_past']) }} from past events</span></a>
+            <a href="{{ route('admin.analytics.index') }}"><small>Plates served</small><b>{{ number_format($month['plates']) }}</b><span>hall + daily meals</span></a>
+            <a href="{{ route('admin.analytics.index') }}"><small>Spent</small><b>{{ $rs($month['spend']) }}</b><span>purchases + expenses</span></a>
         </div>
     </header>
 
@@ -178,35 +220,39 @@ a.ad-kv:hover b{text-decoration:underline}
                 </div>
             </section>
 
-            {{-- Recent expense requests --}}
-            <section class="ad-panel" style="--acc:var(--ef-gold);--tint:rgba(200,144,42,.05)">
-                <div class="ad-ph">
-                    <h2><i class="bi bi-receipt"></i> Expense requests @if($stats['pending_approvals'])<em>{{ $stats['pending_approvals'] }} pending</em>@endif</h2>
-                    <a href="{{ route('admin.expense-requests.index') }}">View all →</a>
-                </div>
-                <div>
-                    @forelse($recentRequests as $req)
-                        @php
-                            $ini = collect(explode(' ', $req->requester->name ?? 'U'))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('');
-                            $pt = $prioTone[$req->priority ?? 'low'] ?? 'muted';
-                        @endphp
-                        <a class="ad-row" data-tone="{{ $req->status === 'pending' ? $pt : '' }}" href="{{ route('admin.expense-requests.show', $req) }}" data-request>
-                            <span class="ad-av">{{ $ini }}</span>
-                            <span style="min-width:0">
-                                <span class="ad-t">{{ $req->title }}</span>
-                                <span class="ad-s"><span class="ad-chip --{{ $pt }}">{{ ucfirst($req->priority ?? 'low') }}</span> {{ $req->requester->name ?? '—' }}@if($req->category) · {{ $req->category->name }}@endif</span>
-                            </span>
-                            <span class="ad-r"><b>₹{{ number_format($req->amount, 0) }}</b><x-status-badge :status="$req->status" /></span>
-                        </a>
-                    @empty
-                        <div class="ad-empty"><i class="bi bi-inbox"></i>No expense requests yet.</div>
-                    @endforelse
-                </div>
-                <div class="ad-foot">
-                    <span>{{ $stats['approved_today'] }} approved today (₹{{ number_format($stats['approved_today_amount'], 0) }})</span>
-                    <span>{{ $stats['pending_reimb_count'] }} awaiting reimbursement</span>
-                </div>
-            </section>
+            <div class="ad-two">
+                {{-- Week ahead --}}
+                <section class="ad-panel" style="--acc:var(--ef-info);--tint:color-mix(in srgb,var(--ef-info) 5%,transparent)">
+                    <div class="ad-ph"><h2><i class="bi bi-calendar-week"></i> Next 7 days</h2><a href="{{ route('hall.bookings.index') }}">All bookings →</a></div>
+                    <div>
+                        @forelse($upcoming as $u)
+                            <a class="ad-row" href="{{ route('hall.bookings.show', $u) }}">
+                                <span class="ad-time">{{ $u->booking_date->format('d') }}<small>{{ $u->booking_date->format('D') }}</small></span>
+                                <span style="min-width:0"><span class="ad-t">{{ $u->customer_name }}</span><span class="ad-s">{{ $eventTypes[$u->event_type] ?? ucfirst(str_replace('_', ' ', (string) $u->event_type)) }} · {{ $time($u->start_time) }}</span></span>
+                                <span class="ad-r"><b>{{ number_format($u->number_of_people) }}</b><small>guests</small></span>
+                            </a>
+                        @empty
+                            <div class="ad-empty"><i class="bi bi-calendar2"></i>Nothing booked this week.</div>
+                        @endforelse
+                    </div>
+                </section>
+                {{-- Unpaid --}}
+                <section class="ad-panel" style="--acc:var(--ef-danger);--tint:color-mix(in srgb,var(--ef-danger) 4%,transparent)">
+                    <div class="ad-ph"><h2><i class="bi bi-cash-coin"></i> Unpaid bookings</h2><a href="{{ route('admin.analytics.index') }}">Insights →</a></div>
+                    <div>
+                        @forelse($position['top_due'] as $r)
+                            @php $done = $r['b']->booking_date->isPast(); @endphp
+                            <a class="ad-row" data-tone="{{ $done ? 'bad' : '' }}" href="{{ route('hall.bookings.show', $r['b']) }}">
+                                <span class="ad-av">{{ mb_strtoupper(mb_substr($r['b']->customer_name, 0, 1)) }}</span>
+                                <span style="min-width:0"><span class="ad-t">{{ $r['b']->customer_name }}</span><span class="ad-s">{{ $r['b']->booking_date->format('d M') }}{{ $done ? ' · event done' : ' · upcoming' }}</span></span>
+                                <span class="ad-r"><b style="color:{{ $done ? 'var(--ef-danger)' : 'var(--ef-ink)' }}">₹{{ number_format($r['due'], 0) }}</b><small>due</small></span>
+                            </a>
+                        @empty
+                            <div class="ad-empty"><i class="bi bi-check2-circle" style="color:var(--ef-emerald)"></i>Every booking is fully paid.</div>
+                        @endforelse
+                    </div>
+                </section>
+            </div>
         </div>
 
         <aside class="ad-rail">
@@ -232,14 +278,14 @@ a.ad-kv:hover b{text-decoration:underline}
             </section>
 
             {{-- Money --}}
-            <section class="ad-panel" style="--acc:#9a6413;--tint:rgba(200,144,42,.06)">
-                <div class="ad-ph"><h2><i class="bi bi-currency-rupee"></i> Money</h2></div>
+            <section class="ad-panel" style="--acc:var(--ef-gold);--tint:color-mix(in srgb,var(--ef-gold) 6%,transparent)">
+                <div class="ad-ph"><h2><i class="bi bi-currency-rupee"></i> Money</h2><a href="{{ route('admin.reports.index') }}">Reports →</a></div>
                 <div class="ad-pb">
-                    <div class="ad-kv">Spend this month<b>₹{{ number_format($stats['total_expenses_month'], 0) }}</b></div>
-                    <a class="ad-kv" href="{{ route('admin.wallets.index') }}">Wallet balance<b>₹{{ number_format($stats['total_wallet_balance'], 0) }}</b></a>
-                    <div class="ad-kv">Reimbursement pending<b class="{{ $stats['pending_reimb_count'] ? '--warn' : '--zero' }}">₹{{ number_format($stats['pending_reimb_amount'], 0) }}</b></div>
-                    <div class="ad-kv">Approval rate <span style="font-size:.72rem">({{ $stats['approved_total'] }} approved · {{ $stats['rejected'] }} rejected)</span><b>{{ $approvalRate }}%</b></div>
-                    <div class="ad-meter"><i style="width:{{ $approvalRate }}%"></i></div>
+                    <div class="ad-kv">Purchases this month<b>₹{{ number_format($month['purchases'], 0) }}</b></div>
+                    <div class="ad-kv">Material cost / plate<b>{{ $month['cost_per_plate'] !== null ? '₹'.number_format($month['cost_per_plate'], 2) : '—' }}</b></div>
+                    <div class="ad-kv">Wastage this month<b class="{{ ($month['waste_pct'] ?? 0) > 5 ? '--bad' : ($month['waste_total'] ? '' : '--zero') }}">₹{{ number_format($month['waste_total'], 0) }}@if($month['waste_pct'] !== null) · {{ number_format($month['waste_pct'], 1) }}%@endif</b></div>
+                    <a class="ad-kv" href="{{ route('admin.wallets.index') }}">Staff wallets<b>₹{{ number_format($stats['total_wallet_balance'], 0) }}</b></a>
+                    <a class="ad-kv" href="{{ route('admin.expense-requests.index', ['status' => 'pending']) }}">Expense requests<b class="{{ $stats['pending_approvals'] ? '--warn' : '--zero' }}">{{ $stats['pending_approvals'] }} pending · ₹{{ number_format($stats['pending_reimb_amount'], 0) }} to reimburse</b></a>
                 </div>
             </section>
 

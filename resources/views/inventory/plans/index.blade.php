@@ -5,9 +5,12 @@
     $rs = fn ($v) => '₹'.number_format((float) $v, 0);
     $today = now('Asia/Kolkata')->startOfDay();
     $oldest = $insight['oldest_waiting'] ? \Carbon\Carbon::parse($insight['oldest_waiting']) : null;
+    $buyUrl = $insight['to_buy'] === 1 && $insight['to_buy_first']
+        ? route('inventory.plans.show', $insight['to_buy_first']).'#act-buy'
+        : route('inventory.plans.index', ['tab' => 'buy']).'#plans';
     $verdict = match (true) {
         $isAdmin && $counts['approve'] > 0 => ['bad', 'bi-hourglass-split', $counts['approve'].' '.Str::plural('plan', $counts['approve']).' waiting for your approval', ($insight['waiting_value'] > 0 ? 'Worth about '.$rs($insight['waiting_value']) : 'No prices entered yet').($oldest ? ' · oldest sent '.$oldest->diffForHumans() : '').'. The kitchen can buy only after you approve.', ['tab' => 'approve'], 'Review now'],
-        $insight['to_buy'] > 0 => ['ok', 'bi-cart-check', $insight['to_buy'].' approved '.Str::plural('plan', $insight['to_buy']).' ready to buy', 'About '.$rs($insight['to_buy_value']).' to spend. Open a plan, pick the shop and create the purchase.', ['tab' => 'buy'], 'Go buy'],
+        $insight['to_buy'] > 0 => ['ok', 'bi-cart-check', $insight['to_buy'].' approved '.Str::plural('plan', $insight['to_buy']).' ready to buy', 'About '.$rs($insight['to_buy_value']).' to spend. Open a plan, pick the shop and create the purchase.', $buyUrl, 'Go buy'],
         $insight['receiving'] > 0 => ['info', 'bi-truck', $insight['receiving'].' '.Str::plural('plan', $insight['receiving']).' waiting for goods', 'Bought — receive the goods when they arrive so stock goes up.', ['tab' => 'buy'], 'See them'],
         default => ['calm', 'bi-check2-circle', 'Nothing waiting', 'No plan needs approval or buying right now. Start one from the low-stock list.', null, null],
     };
@@ -144,7 +147,7 @@ a.pp-k:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
         <i class="bi {{ $verdict[1] }}"></i>
         <div style="flex:1 1 280px;min-width:0"><h1>{{ $verdict[2] }}</h1><p>{{ $verdict[3] }}</p></div>
         <div class="pp-hero-a">
-            @if($verdict[4])<a href="{{ route('inventory.plans.index', $verdict[4]) }}" class="pp-hb --gold">{{ $verdict[5] }} <i class="bi bi-arrow-right"></i></a>@endif
+            @if($verdict[4])<a href="{{ is_string($verdict[4]) ? $verdict[4] : route('inventory.plans.index', $verdict[4]) }}" class="pp-hb --gold">{{ $verdict[5] }} <i class="bi bi-arrow-right"></i></a>@endif
             <a href="{{ route('inventory.plans.suggestions') }}" class="pp-hb --ghost"><i class="bi bi-graph-down"></i> Low-stock list</a>
             <a href="{{ route('inventory.plans.create') }}" class="pp-hb {{ $verdict[4] ? '--ghost' : '--gold' }}"><i class="bi bi-plus-lg"></i> New plan</a>
         </div>
@@ -159,7 +162,7 @@ a.pp-k:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
             <small><i class="bi bi-hourglass-split"></i>Waiting approval</small><strong>{{ $counts['approve'] }}</strong>
             <span>@if($counts['approve']){{ $insight['waiting_value'] > 0 ? '≈ '.$rs($insight['waiting_value']) : '' }}@if($insight['unpriced_waiting'])<em class="--warn"><i class="bi bi-exclamation-triangle-fill"></i> {{ $insight['unpriced_waiting'] }} without prices</em>@endif {{ $oldest ? '· oldest '.$oldest->diffForHumans(null, true) : '' }}@else none pending @endif</span>
             @if($kWait)<em class="pp-k-do">Approve now →</em>@endif</a>
-        <a class="pp-k {{ $kBuy ? '--warm' : '--quiet' }}" href="{{ route('inventory.plans.index', ['tab' => 'buy']) }}" style="--acc:var(--ef-emerald)">
+        <a class="pp-k {{ $kBuy ? '--warm' : '--quiet' }}" href="{{ $kBuy ? $buyUrl : route('inventory.plans.index', ['tab' => 'buy']) }}" style="--acc:var(--ef-emerald)">
             <small><i class="bi bi-cart-check"></i>Ready to buy</small><strong>{{ $insight['to_buy'] }}</strong>
             <span>{{ $kBuy ? '≈ '.$rs($insight['to_buy_value']).' to spend' : 'nothing approved' }}</span>@if($kBuy)<em class="pp-k-do">Go buy →</em>@endif</a>
         <a class="pp-k {{ $kLate ? '--hot' : ($insight['receiving'] ? '' : '--quiet') }}" href="{{ route('inventory.plans.index', ['tab' => 'buy']) }}" style="--acc:{{ $kLate ? 'color-mix(in srgb,var(--ef-amber) 80%,#000)' : 'var(--ef-info)' }}">
@@ -179,7 +182,7 @@ a.pp-k:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
         @endforeach
     </nav>
 
-    <section class="pp-list" aria-label="Plans">
+    <section class="pp-list" aria-label="Plans" id="plans" style="scroll-margin-top:80px">
         @if($plans->count())<div class="pp-th" aria-hidden="true"><span>Plan</span><span>Needed by</span><span class="--r">Value</span><span>Stage</span><span class="--r">Next</span></div>@endif
         @forelse($plans as $p)
             @php

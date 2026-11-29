@@ -19,6 +19,7 @@
     $canBuy = auth()->user()->can('buy', $plan);
     $toBuy = $lines->filter(fn ($l) => $l['to_order'] > 0);
     $showProgress = in_array($st, ['ordered', 'completed'], true) || $plan->purchases->isNotEmpty();
+    $buyMode = $canBuy && $toBuy->isNotEmpty();
 @endphp
 @push('styles')
 <style>
@@ -168,34 +169,77 @@
 .pv-review .--warn{color:var(--ef-danger);font-weight:700}
 @keyframes pvShake{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .pv-sup.--shake{animation:pvShake .3s 2}
+
+/* ── redesign: hero · reference list · action zone · receipts ── */
+.pv-hero{border-radius:20px;padding:18px 20px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 24%,var(--ef-ink)));display:flex;flex-direction:column;gap:14px}
+.pv-hero-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.pv-hero-back{color:var(--ef-gold-hi);font-size:.8rem;font-weight:800;text-decoration:none}
+.pv-hero h1{margin:2px 0 4px;font-size:1.45rem;font-weight:850;color:#fff}
+.pv-hero p{margin:0;font-size:.8rem;color:rgba(255,255,255,.65);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pv-hero-acts .pl-btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+.pv-hero-acts .pl-btn.--bad{color:color-mix(in srgb,var(--ef-danger) 55%,#fff)}
+.pv-hero-acts .pl-btn.--main{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}
+.pv-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pv-kpis>div{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.pv-kpis small{display:block;font-size:.64rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.pv-kpis strong{display:block;font-size:1.35rem;font-weight:850;font-variant-numeric:tabular-nums}
+.pv-kpis span{font-size:.72rem;color:rgba(255,255,255,.6)}
+.pv-kpis .--gold{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}
+.pv-kpis .--gold small,.pv-kpis .--gold span{color:color-mix(in srgb,var(--ef-ink) 70%,transparent)}
+.pv-kpis .--hot{border-color:color-mix(in srgb,var(--ef-danger) 60%,transparent);background:color-mix(in srgb,var(--ef-danger) 18%,transparent)}
+.pv-steps{display:flex;gap:4px}
+.pv-steps>div{flex:1;display:flex;align-items:center;gap:6px;padding-top:8px;border-top:3px solid rgba(255,255,255,.14);font-size:.74rem;font-weight:750;color:rgba(255,255,255,.45);min-width:0}
+.pv-steps b{flex:0 0 20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.66rem;background:rgba(255,255,255,.1)}
+.pv-steps span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-steps .--done{border-color:var(--ef-emerald);color:rgba(255,255,255,.8)}.pv-steps .--done b{background:var(--ef-emerald)}
+.pv-steps .--now{border-color:var(--ef-gold);color:#fff}.pv-steps .--now b{background:var(--ef-gold);color:var(--ef-ink)}
+.pv-steps .--stop{border-color:var(--ef-danger)}.pv-steps .--stop b{background:var(--ef-danger)}
+.pv-cta{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid color-mix(in srgb,var(--ef-gold) 45%,transparent)}
+.pv-cta>.bi{font-size:1.3rem;color:var(--ef-gold-hi)}.pv-cta>div{flex:1;min-width:0}.pv-cta b{font-size:.92rem}
+.pv-cta-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:11px;background:var(--ef-gold);color:var(--ef-ink);font-weight:850;font-size:.85rem;text-decoration:none}
+/* items = quiet reference */
+.pv-items{--acc:var(--ef-border-strong);box-shadow:none;background:var(--ef-bg-subtle)}
+.pv-hero p .pl-chip{background:rgba(255,255,255,.92)}
+.pv-items .pl-ph{background:transparent}
+.pv-items .pl-ph h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ef-muted)}
+.pv-items .pr-list{background:var(--ef-surface)}
+/* buy = action zone */
+.pv-act{border:2px solid var(--ef-gold);box-shadow:0 10px 28px color-mix(in srgb,var(--ef-gold) 18%,transparent);scroll-margin-top:80px}
+.pv-act-h{display:flex;align-items:center;gap:12px;padding:14px 16px;background:color-mix(in srgb,var(--ef-gold) 12%,var(--ef-surface));border-bottom:1px solid color-mix(in srgb,var(--ef-gold) 30%,var(--ef-border))}
+.pv-act-h h2{margin:0;font-size:1.1rem;font-weight:850}.pv-act-h small{font-size:.78rem;color:var(--ef-muted)}
+.pv-act-ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--ef-gold);color:var(--ef-ink);font-size:1.15rem}
+.pv-act .pv-step b{background:var(--ef-gold);color:var(--ef-ink)}
+.pv-tip{display:flex;gap:6px;align-items:flex-start;margin:0 0 10px;font-size:.78rem;color:var(--ef-muted)}
+/* purchases = receipts */
+.pv-rcpt .pl-ph{background:transparent}
+.pv-rcpt .pv-purch{border-left:4px solid var(--ef-emerald);margin:0 12px 10px;border:1px dashed var(--ef-border);border-left:4px solid var(--ef-emerald);border-radius:12px}
+.pv-rcpt .pv-purch:first-of-type{margin-top:4px}
+@media (max-width:639.98px){.pv-hero{padding:14px}.pv-hero h1{font-size:1.2rem}.pv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-steps span{display:none}.pv-steps .--now{flex:2}.pv-steps .--now span{display:inline;overflow:visible}.pv-cta{flex-wrap:wrap}.pv-cta-btn{flex:1 1 100%;justify-content:center}}
+
+/* buy mode: the purchase form is the page */
+.pv-kpis.--slim>div{padding:7px 10px}.pv-kpis.--slim strong{font-size:1.05rem}.pv-kpis.--slim span{display:none}
+.pv-act{border-width:3px}
+.pv-act-h{padding:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--ef-gold) 22%,var(--ef-surface)),color-mix(in srgb,var(--ef-gold) 8%,var(--ef-surface)))}
+.pv-act-h h2{font-size:1.25rem}
+.pv-act-ic{width:48px;height:48px;font-size:1.4rem;border-radius:14px}
+.pv-act .pb-row{padding-top:14px;padding-bottom:14px}
+.pv-act .pb-it b{font-size:1rem}
+.pv-act .pb-it small{color:color-mix(in srgb,var(--ef-gold) 70%,#000);font-weight:700}
+.pv-act .pb-in{min-height:48px;border-width:1.5px}
+.pv-act .pb-in input{font-size:1.05rem}
+.pv-act [data-buy-btn]{min-height:50px;padding:0 26px;font-size:1rem;background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}
+.pv-act .pv-sup{border-style:solid;border-color:color-mix(in srgb,var(--ef-gold) 40%,var(--ef-border));background:color-mix(in srgb,var(--ef-gold) 4%,var(--ef-surface))}
+@media (max-width:639.98px){.pv-kpis.--slim{display:none}}
+.pv-fold{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-bg-subtle)}
+.pv-fold>summary{display:flex;align-items:center;gap:8px;padding:12px 16px;cursor:pointer;list-style:none;font-weight:800;font-size:.88rem;color:var(--ef-ink-2)}
+.pv-fold>summary::-webkit-details-marker{display:none}
+.pv-fold>summary span{flex:1;font-weight:600;font-size:.78rem;color:var(--ef-muted)}
+.pv-fold[open]>summary .bi-chevron-down{transform:rotate(180deg)}
+.pv-fold .pv-items{margin:0 10px 10px}
 </style>
 @endpush
 
 <div class="pl">
-    <header class="pl-head">
-        <div style="flex:1 1 300px;min-width:0">
-            <a class="pl-back" href="{{ route('inventory.plans.index') }}"><i class="bi bi-arrow-left"></i> Purchase plans</a>
-            <h1>{{ $plan->title }} <span class="pl-chip" data-s="{{ $st }}">{{ $plan->statusLabel() }}</span></h1>
-            <p>{{ $plan->reference() }} · by {{ $plan->creator?->name }} · needed by {{ $plan->planned_date?->format('d M Y') }}@if($plan->approver) · approved by {{ $plan->approver->name }}@endif</p>
-        </div>
-        <div class="pl-acts">
-            @can('update', $plan)<a href="{{ route('inventory.plans.edit', $plan) }}" class="pl-btn"><i class="bi bi-pencil"></i> Edit</a>@endcan
-            @can('submit', $plan)
-                <form method="POST" action="{{ route('inventory.plans.submit', $plan) }}">@csrf<button class="pl-btn --main"><i class="bi bi-send"></i> Send for approval</button></form>
-            @endcan
-            @can('cancel', $plan)
-                @php
-                    $cancelPoints = ['It can\'t be approved or bought after this.', 'This can\'t be undone.'];
-                @endphp
-                <form method="POST" action="{{ route('inventory.plans.cancel', $plan) }}" data-confirm-tone="bad"
-                      data-confirm-title="Cancel this plan?"
-                      data-confirm-what="{{ $plan->reference() }} · {{ $plan->title }} · {{ $plan->items->count() }} {{ Str::plural('item', $plan->items->count()) }}"
-                      data-confirm-points='@json($cancelPoints)'
-                      data-confirm-ok="Yes, cancel plan">@csrf<button class="pl-btn --bad"><i class="bi bi-x-circle"></i> Cancel</button></form>
-            @endcan
-        </div>
-    </header>
-
     @if(session('success'))<div class="alert alert-success mb-0">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="pl-err">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="pl-err"><b>Please fix:</b><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>@if($errors->hasAny(['vendor_id', 'supplier_name']))<a href="#act-buy" style="color:inherit;font-weight:800">Go to the supplier field ↓</a>@endif</div>@endif
@@ -210,31 +254,109 @@
             default => null,
         };
     @endphp
-    @if($next)
-        <div class="pv-next">
-            <i class="bi {{ $next[0] }}"></i>
-            <div><b>{{ $next[1] }}</b><span>{{ $next[2] }}</span></div>
-            @if($next[3])<a href="{{ $next[3] }}" class="pl-btn --main --sm">{{ $next[4] }} <i class="bi {{ str_starts_with($next[3], '#') ? 'bi-arrow-down' : 'bi-arrow-right' }}"></i></a>@endif
+    @php
+        $dueDays = $plan->planned_date ? (int) today()->diffInDays($plan->planned_date, false) : null;
+        $dueTxt = $dueDays === null ? null : ($dueDays < 0 ? abs($dueDays).'d overdue' : ($dueDays === 0 ? 'needed today' : ($dueDays === 1 ? 'needed tomorrow' : 'needed in '.$dueDays.'d')));
+    @endphp
+    <section class="pv-hero">
+        <div class="pv-hero-top">
+            <div style="flex:1 1 300px;min-width:0">
+                <a class="pv-hero-back" href="{{ route('inventory.plans.index') }}"><i class="bi bi-arrow-left"></i> Purchase plans</a>
+                <h1>{{ $plan->title }}</h1>
+                <p><span class="pl-chip" data-s="{{ $st }}">{{ $plan->statusLabel() }}</span> {{ $plan->reference() }} · by {{ $plan->creator?->name }}@if($plan->approver) · approved by {{ $plan->approver->name }}@endif</p>
+            </div>
+            <div class="pl-acts pv-hero-acts">
+            @can('update', $plan)<a href="{{ route('inventory.plans.edit', $plan) }}" class="pl-btn"><i class="bi bi-pencil"></i> Edit</a>@endcan
+            @can('submit', $plan)
+                <form method="POST" action="{{ route('inventory.plans.submit', $plan) }}">@csrf<button class="pl-btn --main"><i class="bi bi-send"></i> Send for approval</button></form>
+            @endcan
+            @can('cancel', $plan)
+                @php
+                    $cancelPoints = ['It can\'t be approved or bought after this.', 'This can\'t be undone.'];
+                @endphp
+                <form method="POST" action="{{ route('inventory.plans.cancel', $plan) }}" data-confirm-tone="bad"
+                      data-confirm-title="Cancel this plan?"
+                      data-confirm-what="{{ $plan->reference() }} · {{ $plan->title }} · {{ $plan->items->count() }} {{ Str::plural('item', $plan->items->count()) }}"
+                      data-confirm-points='@json($cancelPoints)'
+                      data-confirm-ok="Yes, cancel plan">@csrf<button class="pl-btn --bad"><i class="bi bi-x-circle"></i> Cancel</button></form>
+            @endcan
+            </div>
         </div>
-    @endif
+        <div class="pv-kpis {{ $buyMode ? '--slim' : '' }}">
+            <div class="{{ $dueDays !== null && $dueDays <= 0 && ! in_array($st, ['completed', 'cancelled'], true) ? '--hot' : '' }}"><small>Needed by</small><strong>{{ $plan->planned_date?->format('d M') ?? '—' }}</strong>@if($dueTxt && ! in_array($st, ['completed', 'cancelled'], true))<span>{{ $dueTxt }}</span>@endif</div>
+            <div><small>Items</small><strong>{{ $lines->count() }}</strong><span>on the plan</span></div>
+            <div class="{{ $toBuy->isNotEmpty() && in_array($st, ['approved', 'ordered'], true) ? '--gold' : '' }}"><small>Still to buy</small><strong>{{ in_array($st, ['approved', 'ordered'], true) ? $toBuy->count() : '—' }}</strong><span>{{ in_array($st, ['approved', 'ordered'], true) ? Str::plural('item', $toBuy->count()) : 'after approval' }}</span></div>
+            <div><small>Spent</small><strong>₹{{ number_format($progress['spent'], 0) }}</strong><span>{{ $plan->purchases->count() }} {{ Str::plural('purchase', $plan->purchases->count()) }}</span></div>
+        </div>
+        <nav class="pv-steps" aria-label="Progress">
+            @foreach($steps as $i => [$label, $sub])
+                <div class="{{ $i < $now ? '--done' : ($i === $now ? '--now' : '') }} {{ ($st === 'rejected' && $i === 1) || ($st === 'cancelled' && $i === 4) ? '--stop' : '' }}"><b>{{ $i < $now ? '✓' : $i + 1 }}</b><span>{{ $label }}</span></div>
+            @endforeach
+        </nav>
+        @if($next && ! $buyMode)
+        <div class="pv-cta">
+            <i class="bi {{ $next[0] }}"></i>
+            <div><b>{{ $next[1] }}</b></div>
+            @if($next[3])<a href="{{ $next[3] }}" class="pv-cta-btn">{{ $next[4] }} <i class="bi {{ str_starts_with($next[3], '#') ? 'bi-arrow-down' : 'bi-arrow-right' }}"></i></a>@endif
+        </div>
+        @endif
+    </section>
     @if($st === 'rejected')<div class="pl-err"><b>Sent back by {{ $plan->rejecter?->name }}:</b> {{ $plan->rejection_reason }} — edit the plan and send it again.</div>@endif
     @if($plan->approval_note)<div class="alert alert-info mb-0"><b>Approval note:</b> {{ $plan->approval_note }}</div>@endif
 
-    <nav class="pl-steps" aria-label="Progress">
-        @foreach($steps as $i => [$label, $sub])
-            <div class="pl-step {{ $i < $now ? '--done' : ($i === $now ? '--now' : '') }} {{ ($st === 'rejected' && $i === 1) || ($st === 'cancelled' && $i === 4) ? '--stop' : '' }}">
-                <b>{{ $i < $now ? '✓' : $i + 1 }}</b><span>{{ $label }}@if($sub)<small>{{ $sub }}</small>@endif</span>
-            </div>
-        @endforeach
-    </nav>
-
     @if($plan->notes)<p class="pl-note"><i class="bi bi-sticky"></i> {{ $plan->notes }}</p>@endif
 
+    {{-- Buy from the plan --}}
+    @if($canBuy && $toBuy->isNotEmpty())
+        <form method="POST" action="{{ route('inventory.plans.buy', $plan) }}" id="act-buy" class="pv-buy {{ $buyErr ? '--err' : '' }}" novalidate>
+            @csrf
+            <input type="hidden" name="client_token" value="{{ Str::uuid() }}">
+            <section class="pl-panel pv-act">
+                <div class="pv-act-h"><span class="pv-act-ic"><i class="bi bi-cart-check"></i></span><div style="flex:1;min-width:0"><h2>Go shopping · {{ $toBuy->count() }} {{ Str::plural('item', $toBuy->count()) }} to buy</h2><small>Pick the shop, check quantities, create the purchase</small></div></div>
+                @php $supErr = $errors->hasAny(['vendor_id', 'supplier_name']); @endphp
+                <div class="pl-pb">
+                    <div class="pv-step"><b>1</b> Where are you buying from? <em>required</em></div>
+                    <div class="pv-sup {{ $supErr ? '--err' : '' }}" data-sup>
+                        <label class="pl-field">Supplier (saved list)<select name="vendor_id" data-vendor><option value="">— not in the list —</option>@foreach($vendors as $v)<option value="{{ $v->id }}" @selected(old('vendor_id') == $v->id)>{{ $v->name }}</option>@endforeach</select></label>
+                        <span class="pv-or">or</span>
+                        <label class="pl-field">Shop name<input name="supplier_name" data-shop maxlength="150" value="{{ old('supplier_name') }}" placeholder="e.g. Ukkadam market"></label>
+                        <label class="pl-field">Purchase date<input type="date" name="purchase_date" required value="{{ old('purchase_date', now()->toDateString()) }}"></label>
+                        <div class="pv-ferr" data-sup-err @unless($supErr) hidden @endunless><i class="bi bi-exclamation-circle"></i> Choose a supplier from the list <b>or</b> type the shop name.</div>
+                    </div>
+                    <div class="pv-step" style="margin-top:14px;margin-bottom:0"><b>2</b> <span>Check what you are buying now<em class="pv-sub">Set qty 0 to buy it later · leave rate empty if not known</em></span></div>
+                </div>
+                <div style="overflow-x:auto">
+                <div class="pb-list">
+                    <div class="pb-h"><span>Item</span><span>Buy now</span><span>Rate ₹ / unit</span><span>Amount</span></div>
+                    @foreach($toBuy as $l)
+                        <div class="pb-row" data-brow>
+                            <div class="pb-it"><b>{{ $l['name'] }}</b><small>{{ $q($l['to_order']) }} {{ $l['unit'] }} left to buy</small></div>
+                            <label class="pb-in"><span class="pb-cap">Qty</span>
+                                <input data-bq data-name="{{ $l['name'] }}" data-unit="{{ $l['unit'] }}" type="number" step="0.001" min="0" max="{{ $l['to_order'] }}" inputmode="decimal" name="lines[{{ $l['id'] }}][quantity]" value="{{ old('lines.'.$l['id'].'.quantity', $q($l['to_order'])) }}" aria-label="Buy now {{ $l['name'] }}"><em>{{ $l['unit'] }}</em></label>
+                            <label class="pb-in"><span class="pb-cap">Rate</span><em class="--pre">₹</em>
+                                <input data-br type="number" step="0.01" min="0" inputmode="decimal" name="lines[{{ $l['id'] }}][rate]" value="{{ old('lines.'.$l['id'].'.rate', $l['estimate']) }}" placeholder="later" aria-label="Rate {{ $l['name'] }}"></label>
+                            <span class="pb-amt" data-amt>—</span>
+                        </div>
+                    @endforeach
+                </div>
+                </div>
+                <div class="pl-pb" style="border-top:1px solid var(--ef-border)">
+                    <div class="pv-step"><b>3</b> Confirm</div>
+                    <div class="pv-review" data-review aria-live="polite"></div>
+                    <p class="pv-tip"><i class="bi bi-info-circle"></i> No rate? Leave it — it's filled at receiving. Stock rises only when goods arrive.</p>
+                    <div class="pb-bar"><span class="pb-sum" data-bar-sum>—</span><button class="pl-btn --main" data-buy-btn><i class="bi bi-cart-check"></i> Create purchase</button></div>
+                </div>
+            </section>
+        </form>
+    @endif
+
+
+    @if($buyMode)<details class="pv-fold"><summary><i class="bi bi-list-check"></i> Plan details <span>{{ $lines->count() }} {{ Str::plural('item', $lines->count()) }} · requested vs approved</span><i class="bi bi-chevron-down"></i></summary>@endif
     {{-- Items: plan vs approval vs what was bought and received --}}
     <form method="POST" action="{{ route('inventory.plans.approve', $plan) }}" id="pvApprove">
         @csrf
-        <section class="pl-panel" style="--acc:var(--ef-emerald)">
-            <div class="pl-ph" style="--tint:color-mix(in srgb,var(--ef-emerald) 5%,transparent)"><h2><i class="bi bi-basket"></i> Items</h2>
+        <section class="pl-panel pv-items">
+            <div class="pl-ph"><h2><i class="bi bi-list-check"></i> What's on the plan</h2>
                 @php $estTotal = $plan->items->sum(fn ($i) => (float) $i->estimated_unit_cost * $i->allowedQuantity()); @endphp
                 <span class="--r">{{ $lines->count() }} {{ Str::plural('item', $lines->count()) }} · estimate {{ $estTotal > 0 ? '₹'.number_format($estTotal, 0) : 'not given' }}@if($progress['spent'] > 0) · spent <b style="color:var(--ef-ink)">₹{{ number_format($progress['spent'], 0) }}</b>@endif</span></div>
             @php
@@ -318,6 +440,7 @@
             @endif
         </section>
     </form>
+    @if($buyMode)</details>@endif
     @if($approving)
         <form method="POST" action="{{ route('inventory.plans.reject', $plan) }}" class="collapse" id="pvReject">
             @csrf
@@ -341,54 +464,10 @@
         </div>
     @endif
 
-    {{-- Buy from the plan --}}
-    @if($canBuy && $toBuy->isNotEmpty())
-        <form method="POST" action="{{ route('inventory.plans.buy', $plan) }}" id="act-buy" class="pv-buy {{ $buyErr ? '--err' : '' }}" novalidate>
-            @csrf
-            <input type="hidden" name="client_token" value="{{ Str::uuid() }}">
-            <section class="pl-panel" style="--acc:color-mix(in srgb,var(--ef-info) 75%,#000)">
-                <div class="pl-ph" style="--tint:color-mix(in srgb,var(--ef-info) 5%,transparent)"><h2><i class="bi bi-cart-check"></i> Buy from this plan</h2><span class="--r">one purchase per supplier / shop</span></div>
-                @php $supErr = $errors->hasAny(['vendor_id', 'supplier_name']); @endphp
-                <div class="pl-pb">
-                    <div class="pv-step"><b>1</b> Where are you buying from? <em>required</em></div>
-                    <div class="pv-sup {{ $supErr ? '--err' : '' }}" data-sup>
-                        <label class="pl-field">Supplier (saved list)<select name="vendor_id" data-vendor><option value="">— not in the list —</option>@foreach($vendors as $v)<option value="{{ $v->id }}" @selected(old('vendor_id') == $v->id)>{{ $v->name }}</option>@endforeach</select></label>
-                        <span class="pv-or">or</span>
-                        <label class="pl-field">Shop name<input name="supplier_name" data-shop maxlength="150" value="{{ old('supplier_name') }}" placeholder="e.g. Ukkadam market"></label>
-                        <label class="pl-field">Purchase date<input type="date" name="purchase_date" required value="{{ old('purchase_date', now()->toDateString()) }}"></label>
-                        <div class="pv-ferr" data-sup-err @unless($supErr) hidden @endunless><i class="bi bi-exclamation-circle"></i> Choose a supplier from the list <b>or</b> type the shop name.</div>
-                    </div>
-                    <div class="pv-step" style="margin-top:14px;margin-bottom:0"><b>2</b> <span>Check what you are buying now<em class="pv-sub">Set qty 0 to buy it later · leave rate empty if not known</em></span></div>
-                </div>
-                <div style="overflow-x:auto">
-                <div class="pb-list">
-                    <div class="pb-h"><span>Item</span><span>Buy now</span><span>Rate ₹ / unit</span><span>Amount</span></div>
-                    @foreach($toBuy as $l)
-                        <div class="pb-row" data-brow>
-                            <div class="pb-it"><b>{{ $l['name'] }}</b><small>{{ $q($l['to_order']) }} {{ $l['unit'] }} left to buy</small></div>
-                            <label class="pb-in"><span class="pb-cap">Qty</span>
-                                <input data-bq data-name="{{ $l['name'] }}" data-unit="{{ $l['unit'] }}" type="number" step="0.001" min="0" max="{{ $l['to_order'] }}" inputmode="decimal" name="lines[{{ $l['id'] }}][quantity]" value="{{ old('lines.'.$l['id'].'.quantity', $q($l['to_order'])) }}" aria-label="Buy now {{ $l['name'] }}"><em>{{ $l['unit'] }}</em></label>
-                            <label class="pb-in"><span class="pb-cap">Rate</span><em class="--pre">₹</em>
-                                <input data-br type="number" step="0.01" min="0" inputmode="decimal" name="lines[{{ $l['id'] }}][rate]" value="{{ old('lines.'.$l['id'].'.rate', $l['estimate']) }}" placeholder="later" aria-label="Rate {{ $l['name'] }}"></label>
-                            <span class="pb-amt" data-amt>—</span>
-                        </div>
-                    @endforeach
-                </div>
-                </div>
-                <div class="pl-pb" style="border-top:1px solid var(--ef-border)">
-                    <div class="pv-step"><b>3</b> Confirm</div>
-                    <div class="pv-review" data-review aria-live="polite"></div>
-                    <p class="pl-note" style="margin-bottom:8px">Don't know the price yet? Leave the rate empty — the storekeeper enters the billed rate when receiving and the purchase total updates then. Clear a quantity (or set 0) to buy that item later or from another shop. The purchase is already approved through this plan; stock rises only when the goods are received.</p>
-                    <div class="pb-bar"><span class="pb-sum" data-bar-sum>—</span><button class="pl-btn --main" data-buy-btn><i class="bi bi-cart-check"></i> Create purchase</button></div>
-                </div>
-            </section>
-        </form>
-    @endif
-
     {{-- Purchases made from the plan --}}
     @if($plan->purchases->isNotEmpty())
-        <section class="pl-panel" style="--acc:color-mix(in srgb,var(--ef-gold) 75%,#000)">
-            <div class="pl-ph" style="--tint:color-mix(in srgb,var(--ef-gold) 6%,transparent)"><h2><i class="bi bi-receipt"></i> Purchases from this plan</h2></div>
+        <section class="pl-panel pv-rcpt">
+            <div class="pl-ph"><h2><i class="bi bi-receipt"></i> Purchases made</h2></div>
             @foreach($plan->purchases as $pu)
                 <a class="pv-purch" href="{{ route('inventory.purchases.show', $pu) }}">
                     <span><b>{{ $pu->reference() }}</b> · {{ $pu->vendor?->name ?? $pu->supplier_name }}<small>{{ $pu->purchase_date?->format('d M Y') }} · {{ $pu->items_count }} items · ₹{{ number_format((float) $pu->grand_total, 0) }}</small></span>

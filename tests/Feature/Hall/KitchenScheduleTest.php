@@ -63,7 +63,7 @@ it('shows corporate meal-register entries for the day, counted in the meal total
     $other->items()->create(['meal_type' => 'dinner', 'planned_count' => 10, 'sort_order' => 1]);
 
     $html = $this->actingAs($mgr)->get(route('hall.bookings.kitchen', ['date' => '2026-12-05']))->assertOk()
-        ->assertSee('Stan Meds')->assertSee('corporate meal entry')->assertDontSee('Kitchen Schedule Clear')
+        ->assertSee('Stan Meds')->assertSee('Daily corporate meals')->assertDontSee('not entered yet')
         ->assertSee(route('meal-register.entries.show', $e), false)
         ->assertSee('meal_entry_id='.$e->id, false)->getContent();
     expect(substr_count($html, 'data-meal-entry='))->toBe(1);
@@ -71,6 +71,19 @@ it('shows corporate meal-register entries for the day, counted in the meal total
     // only corporate meals / hall-only filters
     $this->get(route('hall.bookings.kitchen', ['date' => '2026-12-05', 'catering_type' => 'corporate']))->assertSee('Stan Meds');
     $this->get(route('hall.bookings.kitchen', ['date' => '2026-12-05', 'catering_type' => 'hall']))->assertDontSee('Stan Meds');
+});
+
+it('flags active corporate clients with no register entry for the day', function () {
+    $mgr = icUser('manager');
+    $fed = \App\Models\MealClient::create(['name' => 'Stan Meds', 'active' => true, 'created_by' => $mgr->id]);
+    \App\Models\MealClient::create(['name' => 'Saravana Corp', 'active' => true, 'created_by' => $mgr->id]);
+    \App\Models\MealClient::create(['name' => 'Old Client', 'active' => false, 'created_by' => $mgr->id]);
+    $e = \App\Models\MealEntry::create(['meal_client_id' => $fed->id, 'entry_date' => '2026-12-05', 'created_by' => $mgr->id]);
+    $e->items()->create(['meal_type' => 'lunch', 'planned_count' => 40, 'sort_order' => 1]);
+
+    $this->actingAs($mgr)->get(route('hall.bookings.kitchen', ['date' => '2026-12-05']))->assertOk()
+        ->assertSee('1 client not entered yet')->assertSee('Saravana Corp')->assertDontSee('Old Client');
+    $this->get(route('hall.bookings.kitchen', ['date' => '2026-12-05', 'catering_type' => 'hall']))->assertDontSee('not entered yet');
 });
 
 it('gives employees a read-only kitchen schedule with recipe links to the calculator', function () {
@@ -81,11 +94,28 @@ it('gives employees a read-only kitchen schedule with recipe links to the calcul
 
     $res = $this->actingAs($emp)->get(route('employee.kitchen.schedule', ['date' => '2026-12-05']));
     $res->assertOk()->assertSee('Kumar Family')->assertSee('Idly')
-        ->assertSee(e(route('employee.kitchen.calculator', ['recipe' => $r->id, 'people' => 150])), false)
+        ->assertSee(e(route('employee.kitchen.calculator', ['recipe' => $r->id, 'people' => 150, 'from' => '2026-12-05'])), false)
         ->assertSee('hall_booking_id='.$b->id, false)
         ->assertDontSee(route('hall.bookings.show', $b), false)
         ->assertDontSee(route('hall.bookings.menu.edit', $b), false)
         ->assertDontSee(route('kitchen.recipes.show', $r), false);
     // the staff page itself stays manager/admin only
     $this->get(route('hall.bookings.kitchen'))->assertForbidden();
+});
+
+it('hides inactive recipes from employees and sends the calculator back to the schedule day', function () {
+    kitchenBooking();
+    $r = Recipe::create(['name' => 'Rava Upma', 'yield_per_batch' => 10, 'yield_unit' => 'kg', 'is_active' => false, 'version' => 1, 'created_by' => icUser('admin')->id]);
+    $emp = icUser('employee');
+    \App\Models\EmployeeAttendance::create(['user_id' => $emp->id, 'attendance_date' => today(), 'status' => 'present', 'marked_by' => $emp->id, 'marked_at' => now(), 'source' => 'self']);
+
+    $this->actingAs($emp)->get(route('employee.kitchen.schedule', ['date' => '2026-12-05']))->assertOk()
+        ->assertSee('Rava Upma')->assertDontSee('recipe='.$r->id, false);
+    // managers still see the link (they can open inactive recipes)
+    $this->actingAs(icUser('manager'))->get(route('hall.bookings.kitchen', ['date' => '2026-12-05']))
+        ->assertSee(route('kitchen.recipes.show', $r), false);
+
+    $this->actingAs($emp)->get(route('employee.kitchen.calculator', ['from' => '2026-12-05']))->assertOk()
+        ->assertSee(e(route('employee.kitchen.schedule', ['date' => '2026-12-05'])), false)->assertSee('Kitchen schedule');
+    $this->get(route('employee.kitchen.calculator', ['from' => 'bad']))->assertSee(route('employee.dashboard'), false);
 });

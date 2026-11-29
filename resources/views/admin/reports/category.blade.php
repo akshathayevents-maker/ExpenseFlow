@@ -1,167 +1,94 @@
 <x-admin-layout title="Category Report">
+@php
+    $tz = 'Asia/Kolkata';
+    $today = now($tz)->toDateString();
+    $chips = [
+        'All time' => ['', ''],
+        'This month' => [now($tz)->startOfMonth()->toDateString(), $today],
+        'Last month' => [now($tz)->subMonthNoOverflow()->startOfMonth()->toDateString(), now($tz)->subMonthNoOverflow()->endOfMonth()->toDateString()],
+        'This year' => [now($tz)->startOfYear()->toDateString(), $today],
+    ];
+    $requests = (int) $data->sum('total_count');
+    $top = $data->first();
+    $max = max(1, (float) $data->max('total_amount'));
+    $label = $from || $to ? ($from ? \Carbon\Carbon::parse($from)->format('d M Y') : 'Start').' – '.($to ? \Carbon\Carbon::parse($to)->format('d M Y') : 'today') : 'All time';
+@endphp
+@push('styles')
+<style>
+/* Category report — banner + period chips, summary, ranked bars. --ef tokens only. */
+.cr{display:flex;flex-direction:column;gap:14px;max-width:1100px}
+.cr-hero{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:18px 20px;border-radius:16px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-emerald) 38%,var(--ef-ink)))}
+.cr-hero h1{margin:0;font-size:1.3rem;font-weight:800;color:#fff}
+.cr-hero p{margin:2px 0 0;font-size:.84rem;color:rgba(255,255,255,.72)}
+.cr-hero a.--back{color:var(--ef-gold-hi);font-size:.8rem;font-weight:800;text-decoration:none}
+.cr-per{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cr-per a{padding:7px 13px;border-radius:999px;font-size:.8rem;font-weight:750;text-decoration:none;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.2)}
+.cr-per a.--on{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}
+.cr-per form{display:flex;gap:4px}
+.cr-per input{min-height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;padding:2px 8px;font-size:.8rem;color-scheme:dark}
+.cr-per button{min-height:34px;padding:0 12px;border-radius:9px;border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:750;font-size:.8rem}
+@media (max-width:767.98px){.cr-hero{padding:14px}.cr-per{margin-left:0}}
+.cr-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-border);overflow:hidden}
+.cr-k{background:var(--ef-surface);padding:13px 15px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cr-k small{font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ef-muted)}
+.cr-k strong{font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-k span{font-size:.74rem;color:var(--ef-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:639.98px){.cr-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cr-k strong{font-size:1.15rem}}
+.cr-list{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);box-shadow:var(--ef-shadow);overflow:hidden}
+.cr-row{display:grid;grid-template-columns:34px minmax(0,1fr) 90px 130px;gap:6px 14px;align-items:center;padding:12px 16px;border-top:1px solid var(--ef-border)}
+.cr-row:first-child{border-top:0}
+.cr-n{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:800;background:var(--ef-bg-subtle);color:var(--ef-muted)}
+.cr-row:nth-child(1) .cr-n{background:color-mix(in srgb,var(--ef-gold) 22%,transparent);color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.cr-name b{display:block;font-size:.92rem;font-weight:800}
+.cr-bar{display:flex;align-items:center;gap:8px;margin-top:5px}
+.cr-bar span{flex:1;height:7px;border-radius:4px;background:var(--ef-bg-subtle);overflow:hidden}
+.cr-bar i{display:block;height:100%;border-radius:4px;background:var(--ef-gold)}
+.cr-bar em{font-style:normal;font-size:.74rem;font-weight:800;color:var(--ef-ink-2);min-width:40px;text-align:right}
+.cr-c{text-align:right;font-size:.82rem;color:var(--ef-muted)}
+.cr-c b{display:block;font-size:.95rem;color:var(--ef-ink);font-variant-numeric:tabular-nums}
+.cr-foot{display:grid;grid-template-columns:34px minmax(0,1fr) 90px 130px;gap:14px;padding:12px 16px;border-top:2px solid var(--ef-border);background:var(--ef-bg-subtle);font-weight:800;font-size:.88rem}
+@media (max-width:639.98px){.cr-row,.cr-foot{grid-template-columns:28px minmax(0,1fr) auto}.cr-row .cr-c.--req{display:none}.cr-foot .--req{display:none}}
+.cr-empty{padding:40px 16px;text-align:center;color:var(--ef-muted)}
+.cr-empty .bi{display:block;font-size:2rem;color:var(--ef-faint);margin-bottom:6px}
+</style>
+@endpush
 
-@php $hasFilters = $from || $to; @endphp
-
-{{-- ── Mobile filter (d-md-none) ──────────────────────────────── --}}
-<div class="d-md-none"
-     x-data="{
-         f:  @js($from),
-         t:  @js($to),
-         f0: @js($from),
-         t0: @js($to),
-         ld: false,
-         tod()  { return new Date().toISOString().slice(0,10) },
-         fom()  { const d=new Date(); d.setDate(1); return d.toISOString().slice(0,10) },
-         folm() { const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return d.toISOString().slice(0,10) },
-         lolm() { const d=new Date(); d.setDate(0); return d.toISOString().slice(0,10) },
-         get pre()   { if(!this.f&&!this.t) return 'all'; if(this.f===this.fom()&&this.t===this.tod()) return 'mo'; if(this.f===this.folm()&&this.t===this.lolm()) return 'lm'; return 'cu' },
-         get dirty() { return this.f!==this.f0 || this.t!==this.t0 },
-         sp(p) { if(p==='all'){this.f='';this.t=''} else if(p==='mo'){this.f=this.fom();this.t=this.tod()} else if(p==='lm'){this.f=this.folm();this.t=this.lolm()} },
-         go()  { this.ld=true; const p=new URLSearchParams(); if(this.f) p.set('from',this.f); if(this.t) p.set('to',this.t); window.location.href='{{ route('admin.reports.category') }}'+(p.size?'?'+p:'') },
-         rst() { this.ld=true; window.location.href='{{ route('admin.reports.category') }}' }
-     }">
-
-    <div class="ef-rpf-wrap">
-        <div class="ef-rpf-lbl">Quick Range</div>
-        <div class="ef-rpf-ranges">
-            <button type="button" class="ef-rpf-chip" :class="{'--active': pre==='all'}" @click="sp('all')">
-                <i class="bi bi-infinity"></i> All Time
-            </button>
-            <button type="button" class="ef-rpf-chip" :class="{'--active': pre==='mo'}" @click="sp('mo')">
-                <i class="bi bi-calendar-check"></i> This Month
-            </button>
-            <button type="button" class="ef-rpf-chip" :class="{'--active': pre==='lm'}" @click="sp('lm')">
-                <i class="bi bi-calendar-minus"></i> Last Month
-            </button>
+<div class="cr">
+    <section class="cr-hero">
+        <div style="flex:1 1 260px;min-width:0">
+            <a href="{{ route('admin.reports.index') }}" class="--back"><i class="bi bi-arrow-left"></i> All reports</a>
+            <h1>Expenses by category</h1>
+            <p>{{ $label }} · approved and paid expense requests</p>
         </div>
+        <nav class="cr-per" aria-label="Period">
+            @foreach($chips as $l => [$a, $b])<a href="{{ route('admin.reports.category', array_filter(['from' => $a, 'to' => $b])) }}" class="{{ $from === $a && $to === $b ? '--on' : '' }}">{{ $l }}</a>@endforeach
+            <form method="GET" action="{{ route('admin.reports.category') }}"><input type="date" name="from" value="{{ $from }}" aria-label="From"><input type="date" name="to" value="{{ $to }}" aria-label="To"><button>Go</button></form>
+        </nav>
+    </section>
 
-        <hr class="ef-rpf-sep">
+    <section class="cr-kpis">
+        <div class="cr-k"><small>Total spent</small><strong>₹{{ number_format($grandTotal, 0) }}</strong><span>{{ $label }}</span></div>
+        <div class="cr-k"><small>Categories</small><strong>{{ $data->count() }}</strong><span>with expenses</span></div>
+        <div class="cr-k"><small>Requests</small><strong>{{ number_format($requests) }}</strong><span>avg ₹{{ $requests ? number_format($grandTotal / $requests, 0) : 0 }} each</span></div>
+        <div class="cr-k"><small>Biggest category</small><strong>{{ $top?->name ?? '—' }}</strong><span>{{ $top && $grandTotal > 0 ? number_format($top->total_amount / $grandTotal * 100, 0).'% of spend' : '—' }}</span></div>
+    </section>
 
-        <div class="ef-rpf-lbl">Date Range</div>
-        <div class="ef-rpf-grid-2">
-            <div>
-                <label class="ef-rpf-field-lbl">From</label>
-                <input type="date" class="ef-rpf-date" x-model="f">
+    <section class="cr-list">
+        @forelse($data as $i => $cat)
+            @php $share = $grandTotal > 0 ? $cat->total_amount / $grandTotal * 100 : 0; @endphp
+            <div class="cr-row">
+                <span class="cr-n">{{ $i + 1 }}</span>
+                <div class="cr-name" style="min-width:0"><b>{{ $cat->name }}</b>
+                    <div class="cr-bar"><span><i style="width:{{ round((float) $cat->total_amount / $max * 100, 1) }}%"></i></span><em>{{ number_format($share, 1) }}%</em></div></div>
+                <span class="cr-c --req"><b>{{ $cat->total_count }}</b>{{ Str::plural('request', $cat->total_count) }}</span>
+                <span class="cr-c"><b>₹{{ number_format($cat->total_amount, 0) }}</b>{{ $cat->total_count ? 'avg ₹'.number_format($cat->total_amount / $cat->total_count, 0) : '' }}</span>
             </div>
-            <div>
-                <label class="ef-rpf-field-lbl">To</label>
-                <input type="date" class="ef-rpf-date" x-model="t">
-            </div>
-        </div>
-
-        @if($hasFilters)
-        <div class="ef-rpf-fsbar">
-            <span class="ef-rpf-fsbar-lbl">Showing:</span>
-            @if($from)<span class="ef-rpf-fsbar-chip"><i class="bi bi-calendar-event"></i> From {{ \Carbon\Carbon::parse($from)->format('d M Y') }}</span>@endif
-            @if($to)<span class="ef-rpf-fsbar-chip"><i class="bi bi-calendar-event"></i> To {{ \Carbon\Carbon::parse($to)->format('d M Y') }}</span>@endif
-        </div>
+        @empty
+            <div class="cr-empty"><i class="bi bi-tags"></i>No expenses in this period. Try “All time”.</div>
+        @endforelse
+        @if($data->isNotEmpty())
+            <div class="cr-foot"><span></span><span>Total</span><span class="--req" style="text-align:right">{{ number_format($requests) }}</span><span style="text-align:right">₹{{ number_format($grandTotal, 0) }}</span></div>
         @endif
-
-        <div class="ef-rpf-footer">
-            @if($hasFilters)
-            <button type="button" class="ef-rpf-reset" @click="rst()" x-show="!ld" x-cloak>
-                <i class="bi bi-x-circle"></i> Reset
-            </button>
-            @endif
-            <button type="button" class="ef-rpf-apply" @click="go()" :disabled="!dirty || ld">
-                <template x-if="ld"><span><i class="bi bi-hourglass-split ef-rpf-spinner"></i></span></template>
-                <template x-if="!ld"><span>Apply Filters</span></template>
-            </button>
-        </div>
-    </div>
+    </section>
 </div>
-
-{{-- ── Desktop filter ──────────────────────────────────────────── --}}
-<div class="d-none d-md-block">
-<x-ds.hero eyebrow="Reports" title="Category-wise Expenses">
-    <x-slot:actions>
-        <a href="{{ route('admin.reports.index') }}" class="ef-btn">
-            <i class="bi bi-arrow-left"></i> All Reports
-        </a>
-    </x-slot:actions>
-</x-ds.hero>
-
-<x-ds.card>
-    <form method="GET" class="ef-an-filter">
-        <div class="ef-an-filter-field">
-            <label class="ef-label" for="from">From</label>
-            <input type="date" name="from" id="from" class="ef-input" style="min-height:38px;padding:7px 12px" value="{{ $from }}">
-        </div>
-        <div class="ef-an-filter-field">
-            <label class="ef-label" for="to">To</label>
-            <input type="date" name="to" id="to" class="ef-input" style="min-height:38px;padding:7px 12px" value="{{ $to }}">
-        </div>
-        <div class="ef-an-filter-actions">
-            <button class="ef-btn ef-btn-dark" style="height:38px">Apply</button>
-            <a href="{{ route('admin.reports.category') }}" class="ef-btn" style="height:38px;display:inline-flex;align-items:center">Reset</a>
-        </div>
-    </form>
-</x-ds.card>
-</div>
-
-{{-- ── Mobile hero (d-md-none) ─────────────────────────────────── --}}
-<div class="d-md-none">
-    <x-ds.hero eyebrow="Reports" title="Category-wise Expenses">
-        <x-slot:actions>
-            <a href="{{ route('admin.reports.index') }}" class="ef-btn ef-btn-icon"><i class="bi bi-arrow-left"></i></a>
-        </x-slot:actions>
-    </x-ds.hero>
-</div>
-
-<x-ds.card :no-pad="true">
-    <div style="overflow-x:auto">
-        <table class="ef-an-trend-table">
-            <thead>
-                <tr>
-                    <th style="width:36px">#</th>
-                    <th>Category</th>
-                    <th class="r">Requests</th>
-                    <th class="r">Total Amount</th>
-                    <th class="r">% of Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($data as $i => $cat)
-                <tr>
-                    <td style="color:var(--ef-faint);font-size:.78rem">{{ $i + 1 }}</td>
-                    <td class="fw">{{ $cat->name }}</td>
-                    <td class="r">{{ $cat->total_count }}</td>
-                    <td class="r fw">₹{{ number_format($cat->total_amount, 2) }}</td>
-                    <td class="r">
-                        @if($grandTotal > 0)
-                            <div style="color:var(--ef-faint);font-size:.82rem;margin-bottom:3px">
-                                {{ number_format(($cat->total_amount / $grandTotal) * 100, 1) }}%
-                            </div>
-                            <div class="ef-an-bar-wrap">
-                                <div class="ef-an-bar --emerald" style="width:{{ ($cat->total_amount / $grandTotal) * 100 }}%"></div>
-                            </div>
-                        @else
-                            <span style="color:var(--ef-faint)">—</span>
-                        @endif
-                    </td>
-                </tr>
-                @empty
-                <tr><td colspan="5" style="text-align:center;padding:32px;color:var(--ef-faint)">
-                    <i class="bi bi-tag" style="font-size:1.5rem;display:block;margin-bottom:8px;opacity:.3"></i>
-                    No data{{ $hasFilters ? ' for selected period' : '' }}.
-                    @if($hasFilters)
-                        <a href="{{ route('admin.reports.category') }}" style="display:block;margin-top:8px;font-size:.8rem;color:var(--ef-emerald)">Clear filters</a>
-                    @endif
-                </td></tr>
-                @endforelse
-            </tbody>
-            @if($data->isNotEmpty())
-            <tfoot>
-                <tr>
-                    <td colspan="2" class="fw" style="background:var(--ef-bg-subtle)">Grand Total</td>
-                    <td class="r" style="background:var(--ef-bg-subtle)">{{ $data->sum('total_count') }}</td>
-                    <td class="r fw" style="background:var(--ef-bg-subtle)">₹{{ number_format($grandTotal, 2) }}</td>
-                    <td class="r" style="background:var(--ef-bg-subtle)">100%</td>
-                </tr>
-            </tfoot>
-            @endif
-        </table>
-    </div>
-</x-ds.card>
-
 </x-admin-layout>

@@ -206,6 +206,46 @@ body:has(#pwa-install-banner:not([aria-hidden="true"])) .hd-bottom-bar { display
     .hd-quick { padding: 12px 16px; }
     .hd-collect-amt { font-size: 1.75rem; }
 }
+
+/* Needs attention — aging bar, one hero debtor, quiet list */
+.na{border:1px solid var(--ef-border);border-radius:18px;background:var(--ef-surface);box-shadow:var(--ef-shadow);overflow:hidden}
+.na-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding:18px 20px;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-danger) 30%,var(--ef-ink)));color:#fff}
+.na-total small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.65)}
+.na-total strong{display:block;font-size:1.9rem;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}
+.na-total span{font-size:.78rem;color:rgba(255,255,255,.7)}
+.na-bar{display:flex;gap:3px;height:12px;border-radius:6px;overflow:hidden}
+.na-bar i{display:block;min-width:4px}
+.na-leg{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.76rem;color:rgba(255,255,255,.78)}
+.na-leg li{display:flex;align-items:center;gap:6px}.na-leg li>i{width:9px;height:9px;border-radius:3px}
+.na-leg b{color:#fff}.na-leg em{font-style:normal;color:rgba(255,255,255,.55)}
+.na-note{display:flex;align-items:center;gap:10px;padding:9px 20px;background:color-mix(in srgb,var(--ef-gold) 12%,var(--ef-surface));color:var(--ef-ink);text-decoration:none;font-size:.8rem;border-bottom:1px solid var(--ef-border)}
+.na-note>.bi:first-child{color:var(--ef-gold)}.na-note span{flex:1}.na-note>.bi:last-child{color:var(--ef-muted)}
+.na-first{margin:16px;padding:16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ef-danger) 30%,var(--ef-border));background:color-mix(in srgb,var(--ef-danger) 5%,var(--ef-surface))}
+.na-tag{display:inline-flex;align-items:center;gap:5px;font-size:.68rem;font-weight:850;letter-spacing:.06em;text-transform:uppercase;color:var(--ef-danger)}
+.na-first-main{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:6px 0 12px}
+.na-first-main b{display:block;font-size:1.15rem;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.na-first-main small{font-size:.8rem;color:var(--ef-muted)}.na-first-main em{font-style:normal;font-weight:800;color:var(--ef-danger)}
+.na-first-main strong{font-size:1.5rem;font-weight:850;color:var(--ef-danger);font-variant-numeric:tabular-nums;white-space:nowrap}
+.na-first-act{display:flex;flex-wrap:wrap;gap:8px}
+.na-btn{flex:0 0 auto;height:38px;padding:0 14px;border-radius:11px;display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:800;text-decoration:none;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink)}
+.na-btn.--wa{color:var(--ef-emerald)}.na-btn.--go{margin-left:auto;background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
+.na-list{padding:0 16px 8px}
+.na-list-h{font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ef-muted);padding:2px 4px 6px}
+.na-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid var(--ef-border)}
+.na-age-pill{text-align:center;font-size:.72rem;font-weight:850;padding:4px 0;border-radius:8px}
+.na-age-pill.--old{background:color-mix(in srgb,var(--ef-danger) 13%,transparent);color:var(--ef-danger)}
+.na-age-pill.--mid{background:color-mix(in srgb,var(--ef-gold) 18%,transparent);color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.na-age-pill.--new,.na-age-pill.--ok{background:var(--ef-bg-subtle);color:var(--ef-muted)}
+.na-who{min-width:0;text-decoration:none;color:var(--ef-ink)}
+.na-who b{display:block;font-size:.88rem;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.na-who small{font-size:.72rem;color:var(--ef-muted)}
+.na-amt{font-size:.92rem;font-weight:800;font-variant-numeric:tabular-nums}
+.na-act{display:flex;gap:4px}
+.na-ic{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--ef-muted);text-decoration:none}
+.na-ic:hover{background:var(--ef-bg-subtle)}.na-ic.--wa{color:var(--ef-emerald)}
+.na-more{display:block;text-align:center;padding:11px;border-top:1px solid var(--ef-border);font-size:.8rem;font-weight:800;color:var(--ef-emerald);text-decoration:none}
+.na-calm{padding:22px 16px;text-align:center;color:var(--ef-emerald);font-weight:750}
+@media (max-width:639.98px){.na-top{grid-template-columns:1fr;gap:12px;padding:16px}.na-first{margin:12px}.na-list{padding:0 12px 6px}.na-row{grid-template-columns:46px minmax(0,1fr) auto}.na-act{display:none}.na-btn.--go{margin-left:0;flex:1 1 100%;justify-content:center}.na-btn{flex:1;justify-content:center}}
 </style>
 @endpush
 
@@ -299,76 +339,97 @@ body:has(#pwa-install-banner:not([aria-hidden="true"])) .hd-bottom-bar { display
         {{-- ── Main column ── --}}
         <div class="hd-col">
 
-            {{-- Needs Attention --}}
+            {{-- Needs Attention: aging bar → chase first → rest --}}
             @php
-                $attnCx  = $pendingPaymentBookings->take(3);
-                $opExtra = $attentionItems
-                    ->reject(fn($i) => str_starts_with($i['title'], 'Balance payments'))
-                    ->take(max(0, 3 - $attnCx->count()));
+                $dueList = $pendingPaymentBookings->filter(fn($b) => $b->balance_amount > 0)
+                    ->sortByDesc(fn($b) => $b->booking_date->lt($today) ? $b->balance_amount * (1 + $b->booking_date->diffInDays($today) / 30) : 0)->values();
+                $first   = $dueList->first();
+                $rest    = $dueList->slice(1, 4);
+                $opExtra = $attentionItems->reject(fn($i) => str_starts_with($i['title'], 'Balance payments') || $i['tone'] === 'emerald')->take(2);
+                $ageTot  = max(1, array_sum($dueAging));
+                $ages = [
+                    'old' => ['90+ days', 'var(--ef-danger)'],
+                    'd90' => ['31–90 days', 'var(--ef-gold)'],
+                    'd30' => ['≤ 30 days', 'color-mix(in srgb,var(--ef-gold) 45%,var(--ef-surface))'],
+                    'upcoming' => ['Before event', 'var(--ef-emerald)'],
+                ];
+                $lateOf = fn($b) => $b->booking_date->lt($today) ? (int) $b->booking_date->diffInDays($today) : 0;
+                $toneOf = fn($d) => $d > 90 ? '--old' : ($d > 30 ? '--mid' : ($d > 0 ? '--new' : '--ok'));
+                $dig = fn($b) => preg_replace('/\D/', '', $b->customer_mobile ?? '');
             @endphp
-            <x-ds.card title="Needs Attention" :no-pad="true">
-                <x-slot:head_right>
-                    <div style="display:flex;align-items:center;gap:12px">
-                        @if($operations['pending_payments'] > 0)
-                        <span class="hd-badge --warn"><i class="bi bi-hourglass-split"></i>{{ $operations['pending_payments'] }} pending</span>
-                        @endif
-                        @if($operations['pending_payments'] > $attnCx->count())
-                        <a href="{{ route('hall.bookings.index', ['payment_status' => 'pending']) }}" class="ef-ds-card-link">View all</a>
-                        @endif
+            <section class="na">
+                @if($operations['pending_balance'] > 0)
+                <div class="na-top">
+                    <div class="na-total">
+                        <small>Money to collect</small>
+                        <strong>₹{{ number_format($operations['pending_balance'], 0) }}</strong>
+                        <span>{{ $operations['pending_payments'] }} {{ Str::plural('booking', $operations['pending_payments']) }}</span>
                     </div>
-                </x-slot:head_right>
-
-                @foreach($attnCx as $ab)
-                @php
-                    $abDigits = preg_replace('/\D/', '', $ab->customer_mobile ?? '');
-                    $abDue    = max(0, $ab->balance_amount);
-                    $abLate   = $ab->booking_date->lt($today) ? (int) $ab->booking_date->diffInDays($today) : 0;
-                @endphp
-                <div class="hd-row">
-                    <div class="hd-split">
-                        <div>
-                            <div class="hd-name" title="{{ $ab->customer_name }}">{{ $ab->customer_name }}</div>
-                            <div class="hd-sub">Event {{ $ab->booking_date->format('d M Y') }} · balance due</div>
+                    <div class="na-age">
+                        <div class="na-bar" role="img" aria-label="How old the dues are">
+                            @foreach($ages as $k => [$l, $c]) @if($dueAging[$k] > 0)<i style="flex:{{ $dueAging[$k] }};background:{{ $c }}"></i>@endif @endforeach
                         </div>
-                        <div class="hd-amt --danger">₹{{ number_format($abDue, 0) }}</div>
+                        <ul class="na-leg">
+                            @foreach($ages as $k => [$l, $c]) @if($dueAging[$k] > 0)
+                            <li><i style="background:{{ $c }}"></i>{{ $l }} <b>₹{{ number_format($dueAging[$k] / 1000, $dueAging[$k] < 10000 ? 1 : 0) }}k</b> <em>{{ round($dueAging[$k] / $ageTot * 100) }}%</em></li>
+                            @endif @endforeach
+                        </ul>
                     </div>
-                    <div class="hd-badges">
-                        @if($abLate > 0)
-                        <span class="hd-badge --danger"><i class="bi bi-exclamation-circle"></i>Overdue {{ $abLate }} day{{ $abLate !== 1 ? 's' : '' }}</span>
-                        @endif
-                        <span class="hd-badge --warn"><i class="bi bi-hourglass-split"></i>{{ ucfirst($ab->payment_status) }}</span>
-                    </div>
-                    <div class="hd-actions">
-                        @if($abDigits)
-                        <a href="tel:{{ $abDigits }}" class="ef-btn hd-btn"><i class="bi bi-telephone"></i> Call</a>
-                        <a href="https://wa.me/91{{ $abDigits }}" class="ef-btn hd-btn --wa" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>
-                        @endif
-                        <a href="{{ route('hall.bookings.show', $ab) }}#record-payment" class="ef-btn hd-btn --primary">View</a>
-                    </div>
-                </div>
-                @endforeach
-
-                @foreach($opExtra as $item)
-                @php $tone = $item['tone'] === 'danger' ? '--danger' : ($item['tone'] === 'emerald' ? '--success' : '--warn'); @endphp
-                <a href="{{ $item['url'] }}" class="hd-row">
-                    <div class="hd-split">
-                        <div>
-                            <div class="hd-name" style="white-space:normal">{{ $item['title'] }}</div>
-                            <div class="hd-sub">{{ $item['body'] }}</div>
-                        </div>
-                        <span class="hd-dot {{ $tone }}" aria-hidden="true" style="margin-top:6px"></span>
-                    </div>
-                </a>
-                @endforeach
-
-                @if($attnCx->isEmpty() && $opExtra->isEmpty())
-                <div class="hd-empty --compact">
-                    <div class="hd-empty-icon"><i class="bi bi-check2-circle"></i></div>
-                    <div class="hd-empty-title">Operations are calm</div>
-                    <div class="hd-empty-text">No urgent payment or occupancy issues.</div>
                 </div>
                 @endif
-            </x-ds.card>
+
+                @foreach($opExtra as $item)
+                <a href="{{ $item['url'] }}" class="na-note"><i class="bi bi-lightning-charge-fill"></i><span><b>{{ $item['title'] }}</b></span><i class="bi bi-chevron-right"></i></a>
+                @endforeach
+
+                @if($first)
+                @php $fl = $lateOf($first); $fd = $dig($first); @endphp
+                <div class="na-first">
+                    <span class="na-tag"><i class="bi bi-flag-fill"></i> Chase first</span>
+                    <div class="na-first-main">
+                        <div style="min-width:0">
+                            <b>{{ $first->customer_name }}</b>
+                            <small>Event {{ $first->booking_date->format('d M Y') }}@if($fl) · <em>{{ $fl }} days late</em>@endif</small>
+                        </div>
+                        <strong>₹{{ number_format($first->balance_amount, 0) }}</strong>
+                    </div>
+                    <div class="na-first-act">
+                        @if($fd)
+                        <a href="tel:{{ $fd }}" class="na-btn"><i class="bi bi-telephone-fill"></i> Call</a>
+                        <a href="https://wa.me/91{{ $fd }}" target="_blank" rel="noopener" class="na-btn --wa"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+                        @endif
+                        <a href="{{ route('hall.bookings.show', $first) }}#record-payment" class="na-btn --go">Record payment</a>
+                    </div>
+                </div>
+                @endif
+
+                @if($rest->isNotEmpty())
+                <div class="na-list">
+                    <div class="na-list-h">Next to chase</div>
+                    @foreach($rest as $ab)
+                    @php $l = $lateOf($ab); $d = $dig($ab); @endphp
+                    <div class="na-row">
+                        <span class="na-age-pill {{ $toneOf($l) }}">{{ $l ? $l.'d' : 'due' }}</span>
+                        <a href="{{ route('hall.bookings.show', $ab) }}#record-payment" class="na-who"><b>{{ $ab->customer_name }}</b><small>{{ $ab->booking_date->format('d M') }}</small></a>
+                        <strong class="na-amt">₹{{ number_format($ab->balance_amount, 0) }}</strong>
+                        <div class="na-act">
+                            @if($d)
+                            <a href="tel:{{ $d }}" class="na-ic" aria-label="Call {{ $ab->customer_name }}"><i class="bi bi-telephone"></i></a>
+                            <a href="https://wa.me/91{{ $d }}" target="_blank" rel="noopener" class="na-ic --wa" aria-label="WhatsApp {{ $ab->customer_name }}"><i class="bi bi-whatsapp"></i></a>
+                            @endif
+                        </div>
+                    </div>
+                    @endforeach
+                    @if($operations['pending_payments'] > $dueList->count())
+                    <a href="{{ route('hall.bookings.index', ['payment_status' => 'pending']) }}" class="na-more">See all {{ $operations['pending_payments'] }} unpaid bookings <i class="bi bi-arrow-right"></i></a>
+                    @endif
+                </div>
+                @endif
+
+                @if(! $first && $opExtra->isEmpty())
+                <div class="na-calm"><i class="bi bi-check2-circle"></i> All clear — nothing to chase.</div>
+                @endif
+            </section>
 
             {{-- Today's Operations --}}
             <x-ds.card title="Today's Operations" :no-pad="true">
@@ -419,35 +480,6 @@ body:has(#pwa-install-banner:not([aria-hidden="true"])) .hd-bottom-bar { display
                 </div>
                 @endif
             </x-ds.card>
-
-            {{-- Pending Collection --}}
-            @if($operations['pending_balance'] > 0)
-            <x-ds.card title="Pending Collection" :no-pad="true">
-                <x-slot:head_right>
-                    @if($overdueCount > 0)
-                    <span class="hd-badge --danger"><i class="bi bi-exclamation-circle"></i>{{ $overdueCount }} overdue</span>
-                    @endif
-                </x-slot:head_right>
-                <div class="hd-collect">
-                    <div class="hd-collect-amt {{ $overdueCount > 0 ? '--danger' : '' }}">₹{{ number_format($operations['pending_balance'], 0) }}</div>
-                    <div class="hd-collect-meta">
-                        <span><b>{{ $operations['pending_payments'] }}</b> customer{{ $operations['pending_payments'] !== 1 ? 's' : '' }}</span>
-                        @if($oldestPending && $oldestDays > 0)
-                        <span>Oldest: <b>{{ $oldestDays }} day{{ $oldestDays !== 1 ? 's' : '' }}</b></span>
-                        @endif
-                    </div>
-                    @if($topDebtor)
-                    <div class="hd-collect-top">
-                        <i class="bi bi-person"></i>
-                        <span>Highest: <b>{{ $topDebtor->customer_name }}</b> — ₹{{ number_format(max(0, $topDebtor->balance_amount), 0) }}</span>
-                    </div>
-                    @endif
-                    <a href="{{ route('hall.bookings.index', ['payment_status' => 'pending']) }}" class="ef-btn hd-btn --primary">
-                        Collect Now <i class="bi bi-arrow-right"></i>
-                    </a>
-                </div>
-            </x-ds.card>
-            @endif
 
             {{-- Upcoming Events --}}
             @php $upcoming = $nextEvents->filter(fn($b) => $b->booking_date->gt($today))->take(5)->values(); @endphp

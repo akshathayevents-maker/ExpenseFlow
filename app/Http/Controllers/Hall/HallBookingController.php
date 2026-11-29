@@ -809,7 +809,7 @@ class HallBookingController extends Controller
         // Dish lines per booking (final menu → event request → meal plan), grouped by meal,
         // each linked to the recipe of the same name when one exists.
         $menuSvc = app(HallMenuService::class);
-        $recipes = Recipe::query()->get(['id', 'name'])
+        $recipes = Recipe::query()->get(['id', 'name', 'is_active'])
             ->keyBy(fn ($r) => RecipeLibraryService::nameKey($r->name));
         $kitchenItems = [];
         $kitchenCustom = [];
@@ -826,6 +826,20 @@ class HallBookingController extends Controller
                 ? $menuSvc->customizations($b->menuItems->sortBy('sort_order')->all(), (int) $b->number_of_people) : [];
         }
 
-        return view('hall.bookings.kitchen', compact('bookings', 'date', 'cateringFilter', 'kitchenItems', 'kitchenCustom', 'mealEntries'));
+        // Corporate clients are fed every day: list active clients with no register entry for this date.
+        $corpMissing = in_array($cateringFilter, ['all', 'corporate'], true)
+            ? \App\Models\MealClient::active()->whereNotIn('id', $mealEntries->pluck('meal_client_id')->filter()->all())->orderBy('name')->pluck('name')
+            : collect();
+
+        // Empty day → point the kitchen at the next day that has food bookings.
+        $nextCook = null;
+        if ($bookings->isEmpty() && $mealEntries->isEmpty()) {
+            $nextCook = HallBooking::hasFood()->where('status', '!=', 'cancelled')
+                ->whereDate('booking_date', '>', $date)
+                ->selectRaw('booking_date, count(*) as orders, sum(number_of_people) as guests')
+                ->groupBy('booking_date')->orderBy('booking_date')->first();
+        }
+
+        return view('hall.bookings.kitchen', compact('bookings', 'date', 'cateringFilter', 'kitchenItems', 'kitchenCustom', 'mealEntries', 'nextCook', 'corpMissing'));
     }
 }

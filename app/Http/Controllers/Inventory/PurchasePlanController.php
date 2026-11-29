@@ -40,6 +40,7 @@ class PurchasePlanController extends Controller
             'oldest_waiting' => (clone $base)->where('status', 'submitted')->min('submitted_at'),
             'to_buy_value' => (float) \App\Models\PurchasePlanItem::whereIn('purchase_plan_id', (clone $base)->where('status', 'approved')->select('id'))->selectRaw('COALESCE(SUM(COALESCE(estimated_unit_cost, 0) * COALESCE(approved_quantity, suggested_quantity)), 0) AS v')->value('v'),
             'to_buy' => (clone $base)->where('status', 'approved')->count(),
+            'to_buy_first' => (clone $base)->where('status', 'approved')->orderBy('planned_date')->value('id'),
             'receiving' => (clone $base)->where('status', 'ordered')->count(),
             'spent_month' => (float) \App\Models\Purchase::whereIn('purchase_plan_id', (clone $base)->select('id'))->whereNotIn('status', ['cancelled', 'rejected'])
                 ->where('purchase_date', '>=', now('Asia/Kolkata')->startOfMonth()->toDateString())->sum('grand_total'),

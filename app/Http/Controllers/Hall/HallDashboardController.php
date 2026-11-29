@@ -50,10 +50,16 @@ class HallDashboardController extends Controller
             ->where('status', '!=', 'cancelled');
 
         $pendingPayments = (clone $pendingPaymentsQuery)->count();
-        $pendingBalance = (clone $pendingPaymentsQuery)
-            ->with('payments')
-            ->get()
-            ->sum(fn (HallBooking $booking) => max(0, $booking->balance_amount));
+        $pendingAll = (clone $pendingPaymentsQuery)->with('payments')->get();
+        $pendingBalance = $pendingAll->sum(fn (HallBooking $booking) => max(0, $booking->balance_amount));
+
+        // Aging of money still owed: upcoming / 0–30 / 31–90 / 90+ days after the event.
+        $dueAging = ['upcoming' => 0.0, 'd30' => 0.0, 'd90' => 0.0, 'old' => 0.0];
+        foreach ($pendingAll as $booking) {
+            $due = max(0, $booking->balance_amount);
+            $late = $booking->booking_date->lt($today) ? $booking->booking_date->diffInDays($today) : -1;
+            $dueAging[$late < 0 ? 'upcoming' : ($late <= 30 ? 'd30' : ($late <= 90 ? 'd90' : 'old'))] += $due;
+        }
 
         $pendingPaymentBookings = (clone $pendingPaymentsQuery)->with(['hall', 'payments'])
             ->orderBy('booking_date')
@@ -255,7 +261,7 @@ class HallDashboardController extends Controller
             'operations', 'recentBookings', 'todayList', 'halls',
             'pendingPaymentBookings', 'busyDays', 'hallStatuses',
             'operationMoments', 'kitchenLoad', 'occupancyTimeline',
-            'attentionItems', 'nextEvents', 'month', 'prevMonth', 'nextMonth'
+            'attentionItems', 'dueAging', 'nextEvents', 'month', 'prevMonth', 'nextMonth'
         ));
     }
 

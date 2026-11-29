@@ -7,14 +7,14 @@
    ──────────────────────────────────────────────────────────────── */
 
 :root {
-    --kit-amber:    #d97706;
-    --kit-amber-hi: #f59e0b;
-    --kit-copper:   #b45309;
-    --kit-orange:   #ea580c;
-    --kit-green:    #059669;
-    --kit-danger:   #dc2626;
-    --kit-ink:      #1c1007;
-    --kit-muted:    #78716c;
+    --kit-amber:    var(--ef-gold);
+    --kit-amber-hi: var(--ef-gold-hi);
+    --kit-copper:   color-mix(in srgb,var(--ef-gold) 75%,#000);
+    --kit-orange:   var(--ef-gold);
+    --kit-green:    var(--ef-emerald);
+    --kit-danger:   var(--ef-danger);
+    --kit-ink:      var(--ef-ink);
+    --kit-muted:    var(--ef-muted);
     --kit-faint:    #fffbf5;
     --kit-border:   rgba(217,119,6,.13);
     --kit-shadow:   0 1px 3px rgba(28,16,7,.06),0 2px 8px rgba(28,16,7,.05);
@@ -297,7 +297,7 @@
 .ef-kit-card.warning { border-left-color: var(--kit-orange); }
 .ef-kit-card.normal  { border-left-color: var(--kit-green); }
 .ef-kit-card.active  { border-left-color: var(--kit-amber); }
-.ef-kit-card.past    { border-left-color: #94a3b8; opacity: .82; }
+.ef-kit-card.past    { border-left-color: var(--ef-border); opacity: .82; }
 
 .ef-kit-card-top {
     display: grid;
@@ -352,9 +352,9 @@
     gap: 3px;
     padding: 2px 6px;
 }
-.ef-kit-chip.bf { background: #fff7ed; color: #c2410c; }
-.ef-kit-chip.ln { background: #fefce8; color: #a16207; }
-.ef-kit-chip.dn { background: #eef2ff; color: #4338ca; }
+.ef-kit-chip.bf { background: var(--ef-bg-subtle); color: var(--ef-ink-2); }
+.ef-kit-chip.ln { background: var(--ef-bg-subtle); color: var(--ef-ink-2); }
+.ef-kit-chip.dn { background: var(--ef-bg-subtle); color: var(--ef-ink-2); }
 .ef-kit-chip.hall { background: #fef9f0; color: var(--kit-copper); }
 .ef-kit-chip.mp   { background: #f0fdf4; color: #166534; }
 .ef-kit-pax {
@@ -390,7 +390,7 @@
 .ef-kit-countdown.ahead  { background: #f0fdf4; color: var(--kit-green); }
 .ef-kit-countdown.active { background: #fef3c7; color: var(--kit-amber);
     animation: kit-pulse 1.8s ease-in-out infinite; }
-.ef-kit-countdown.past   { background: #f1f5f9; color: #94a3b8; }
+.ef-kit-countdown.past   { background: var(--ef-bg-subtle); color: var(--ef-muted); }
 @keyframes kit-pulse {
     0%,100% { box-shadow: 0 0 0 0 rgba(217,119,6,.35); }
     50%      { box-shadow: 0 0 0 4px rgba(217,119,6,0); }
@@ -503,7 +503,7 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
 .ef-kit-dish-name { min-width: 0; overflow-wrap: anywhere; color: #131110; font-weight: 560; }
 .ef-kit-dish-name small { display: block; color: #8a827a; font-weight: 400; font-size: .7rem; }
 .ef-kit-corp-list { display: flex; flex-direction: column; gap: 10px; }
-.ef-kit-corp { border: 1px solid rgba(100,82,42,.14); border-left: 4px solid #2c5784; border-radius: 14px; background: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ef-kit-corp { border: 1px solid rgba(100,82,42,.14); border-left: 4px solid var(--ef-gold); border-radius: 16px; background: var(--ef-surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .ef-kit-corp-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .ef-kit-corp-meals { display: flex; flex-wrap: wrap; gap: 6px; }
 .ef-kit-corp-meals b { margin-left: 2px; }
@@ -523,6 +523,56 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
     .ef-kit-body { padding: 10px 12px 12px; }
     .ef-kit-body .ef-kit-actions .ef-kit-btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* ── kx: redesigned header / tabs / empty (ef tokens) ── */
+.kx-hero{border-radius:18px;padding:16px;margin-bottom:12px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)))}
+.kx-nav{display:flex;align-items:center;gap:10px}
+.kx-arr{flex:0 0 42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);text-decoration:none}
+.kx-day{flex:1;text-align:center;min-width:0}
+.kx-day small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ef-gold-hi)}
+.kx-date{position:relative;display:inline-block}
+.kx-date input{position:absolute;inset:0;opacity:0;pointer-events:none}
+.kx-date button{background:none;border:0;color:#fff;font-size:1.45rem;font-weight:850;padding:0}
+.kx-date button i{font-size:.85rem;opacity:.6;margin-left:4px}
+.kx-today{display:block;font-size:.75rem;font-weight:750;color:rgba(255,255,255,.7);text-decoration:none}
+.kx-meals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.kx-meal{border-radius:12px;padding:10px 8px;text-align:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.4)}
+.kx-meal i{font-size:1rem}
+.kx-meal strong{display:block;font-size:1.35rem;font-weight:850;line-height:1.15;font-variant-numeric:tabular-nums}
+.kx-meal span{font-size:.68rem;font-weight:750;text-transform:uppercase;letter-spacing:.05em}
+.kx-meal.--on{background:rgba(255,255,255,.12);border-color:color-mix(in srgb,var(--ef-gold) 55%,transparent);color:#fff}
+.kx-meal.--on i{color:var(--ef-gold-hi)}
+.kx-meal.--sum{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink);display:flex;flex-direction:column;justify-content:center}
+.kx-meal.--sum.--zero{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.08);color:rgba(255,255,255,.4)}
+.kx-meal.--sum span{text-transform:none;letter-spacing:0}
+.kx-meal.--sum strong::after{content:' covers';font-size:.7rem;font-weight:800}
+.kx-tabs{display:flex;gap:4px;padding:4px;margin-bottom:14px;border-radius:12px;background:var(--ef-bg-subtle);border:1px solid var(--ef-border)}
+.kx-tabs a{flex:1;text-align:center;padding:8px 6px;border-radius:9px;font-size:.8rem;font-weight:750;color:var(--ef-muted);text-decoration:none}
+.kx-tabs a.--on{background:var(--ef-surface);color:var(--ef-ink);box-shadow:var(--ef-shadow)}
+.kx-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:30px 16px;border-radius:16px;border:1px dashed var(--ef-border);background:var(--ef-surface);text-align:center}
+.kx-empty>.bi{font-size:2rem;color:var(--ef-emerald)}
+.kx-empty>b{font-size:1rem}
+.kx-next{display:flex;align-items:center;gap:14px;width:100%;max-width:420px;padding:12px 16px;border-radius:14px;background:var(--ef-ink);color:#fff;text-decoration:none;text-align:left}
+.kx-next span{flex:1;font-weight:800}.kx-next small{display:block;font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:var(--ef-gold-hi)}
+.kx-next em{font-style:normal;font-size:.78rem;color:rgba(255,255,255,.7)}
+/* recolour legacy card bits to brand tokens */
+.ef-kit-cards .ef-kit-card{border-radius:16px}
+@media (max-width:639.98px){.kx-meals{grid-template-columns:repeat(3,minmax(0,1fr))}.kx-meal.--sum{grid-column:1/-1;flex-direction:row;gap:8px;align-items:baseline;justify-content:center;padding:8px}.kx-date button{font-size:1.2rem}.kx-next{flex-wrap:wrap}.kx-next em{order:3;width:100%}}
+
+/* Two lanes: events (rare, special) vs daily corporate (routine) */
+.lane-h{display:flex;align-items:center;gap:12px;margin:18px 0 10px;padding:10px 14px;border-radius:14px}
+.lane-h>div{flex:1;min-width:0}.lane-h b{display:block;font-size:.95rem;font-weight:850}.lane-h small{font-size:.74rem;color:var(--ef-muted)}
+.lane-h em{font-style:normal;font-size:.8rem;font-weight:850;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.lane-ic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.05rem}
+.lane-h.--evt{background:color-mix(in srgb,var(--ef-gold) 14%,var(--ef-surface));border:1px solid color-mix(in srgb,var(--ef-gold) 35%,var(--ef-border))}
+.lane-h.--evt .lane-ic{background:var(--ef-gold);color:var(--ef-ink)}.lane-h.--evt em{background:var(--ef-ink);color:#fff}
+.lane-h.--corp{background:color-mix(in srgb,var(--ef-emerald) 9%,var(--ef-surface));border:1px solid color-mix(in srgb,var(--ef-emerald) 28%,var(--ef-border))}
+.lane-h.--corp .lane-ic{background:var(--ef-emerald);color:#fff}.lane-h.--corp em{background:color-mix(in srgb,var(--ef-emerald) 15%,transparent);color:var(--ef-emerald)}
+.lane-none{padding:12px 14px;border-radius:12px;border:1px dashed var(--ef-border);font-size:.82rem;color:var(--ef-muted);text-align:center}
+.lane-warn{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--ef-danger) 8%,var(--ef-surface));border:1px solid color-mix(in srgb,var(--ef-danger) 28%,var(--ef-border));color:var(--ef-ink);text-decoration:none;font-size:.8rem}
+.lane-warn>.bi:first-child{color:var(--ef-danger)}.lane-warn span{flex:1;min-width:0}.lane-warn b{display:block;color:var(--ef-danger)}
+.ef-kit-corp{border-left-color:var(--ef-emerald)!important}
+.ef-kit-cards .ef-kit-card{border-left-width:4px}
 </style>
 @endpush
 
@@ -586,171 +636,86 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
     };
 @endphp
 
-{{-- ═══════════════════════════════════════════════════════════════
-     COMMAND BAR — replaces hero; stays compact on mobile
-═══════════════════════════════════════════════════════════════════ --}}
-<div class="ef-kit-bar">
-    <div class="ef-kit-bar-left">
-        <div class="ef-kit-bar-eyebrow">Kitchen</div>
-        <div class="ef-kit-bar-title">
-            @if($isToday)
-                Today's Operations
-            @else
-                {{ $dateObj->format('d M Y') }}
-            @endif
+@php
+    $cateringFilter = request('catering_type', 'all');
+    $dayLabel = $isToday ? 'Today' : ($dateObj->isTomorrow() ? 'Tomorrow' : ($dateObj->isYesterday() ? 'Yesterday' : $dateObj->format('l')));
+    $kMeals = [['Breakfast', 'bi-cup-hot', $bfCount], ['Lunch', 'bi-brightness-high', $lnCount], ['Dinner', 'bi-moon-stars', $dnCount]];
+@endphp
+<section class="kx-hero">
+    <div class="kx-nav">
+        <a href="{{ route($kRoute, ['date' => $prevDate, 'catering_type' => $cateringFilter === 'all' ? null : $cateringFilter]) }}" class="kx-arr" aria-label="Previous day"><i class="bi bi-chevron-left"></i></a>
+        <div class="kx-day">
+            <small>Kitchen · {{ $dayLabel }}</small>
+            <form method="GET" id="datePickerForm" class="kx-date">
+                @if($cateringFilter !== 'all')<input type="hidden" name="catering_type" value="{{ $cateringFilter }}">@endif<input type="date" name="date" id="datePicker" value="{{ $date }}" onchange="this.form.submit()" aria-label="Pick date">
+                <button type="button" onclick="document.getElementById('datePicker').showPicker()">{{ $dateObj->format('D, d M') }} <i class="bi bi-calendar3"></i></button>
+            </form>
+            @if(! $isToday)<a href="{{ route($kRoute, ['date' => $todayDate]) }}" class="kx-today"><i class="bi bi-arrow-counterclockwise"></i> Back to today</a>@endif
+        </div>
+        <a href="{{ route($kRoute, ['date' => $nextDate, 'catering_type' => $cateringFilter === 'all' ? null : $cateringFilter]) }}" class="kx-arr" aria-label="Next day"><i class="bi bi-chevron-right"></i></a>
+    </div>
+    <div class="kx-meals">
+        @foreach($kMeals as [$ml, $mi, $mc])
+        <div class="kx-meal {{ $mc ? '--on' : '' }}">
+            <i class="bi {{ $mi }}"></i>
+            <strong>{{ number_format($mc) }}</strong>
+            <span>{{ $ml }}</span>
+        </div>
+        @endforeach
+        <div class="kx-meal --sum {{ $totalCovers ? '' : '--zero' }}">
+            <strong>{{ number_format($totalCovers) }}</strong>
+            <span>{{ $bookings->count() + $mealEntries->count() }} {{ Str::plural('order', $bookings->count() + $mealEntries->count()) }}</span>
         </div>
     </div>
+</section>
 
-    <div class="ef-kit-bar-right">
-        @if($hasAny)
-            <div class="ef-kit-stat">
-                <div class="ef-kit-stat-val">{{ $bookings->count() + $mealEntries->count() }}</div>
-                <div class="ef-kit-stat-lbl">Orders</div>
-            </div>
-            @if($bookings->isNotEmpty())
-            <div class="ef-kit-stat-div"></div>
-            <div class="ef-kit-stat">
-                <div class="ef-kit-stat-val">{{ number_format($bookings->sum('number_of_people')) }}</div>
-                <div class="ef-kit-stat-lbl">Guests</div>
-            </div>
-            @endif
-            @if($hasMeals)
-                <div class="ef-kit-stat-div"></div>
-                <div class="ef-kit-stat">
-                    <div class="ef-kit-stat-val">{{ number_format($totalCovers) }}</div>
-                    <div class="ef-kit-stat-lbl">Covers</div>
-                </div>
-            @endif
-        @else
-            <div class="ef-kit-bar-clear">
-                <i class="bi bi-check-circle"></i>
-                Kitchen Clear
-            </div>
-        @endif
-    </div>
-</div>
-
-{{-- ═══════════════════════════════════════════════════════════════
-     DATE NAVIGATOR — single 44px row
-═══════════════════════════════════════════════════════════════════ --}}
-<div class="ef-kit-date-row">
-    <a href="{{ route($kRoute, ['date' => $prevDate]) }}"
-       class="ef-kit-date-arrow" aria-label="Previous day">
-        <i class="bi bi-chevron-left"></i>
-    </a>
-
-    <div class="ef-kit-date-center">
-        <span class="ef-kit-date-text">
-            {{ $dateObj->format('d M') }}, {{ $dateObj->format('l') }}
-        </span>
-        @if(!$isToday)
-            <a href="{{ route($kRoute, ['date' => $todayDate]) }}"
-               class="ef-kit-date-today-chip">
-                <i class="bi bi-calendar-check" style="font-size:.65rem"></i> Today
-            </a>
-        @endif
-    </div>
-
-    <form method="GET" id="datePickerForm" style="position:relative;display:flex">
-        <input type="date" name="date" id="datePicker"
-               class="ef-kit-date-hidden"
-               value="{{ $date }}"
-               onchange="document.getElementById('datePickerForm').submit()">
-        <button type="button" class="ef-kit-date-picker-btn"
-                onclick="document.getElementById('datePicker').showPicker()"
-                aria-label="Pick date">
-            <i class="bi bi-calendar3"></i>
-        </button>
-    </form>
-
-    <a href="{{ route($kRoute, ['date' => $nextDate]) }}"
-       class="ef-kit-date-arrow" aria-label="Next day">
-        <i class="bi bi-chevron-right"></i>
-    </a>
-</div>
-
-{{-- ═══════════════════════════════════════════════════════════════
-     CATERING TYPE FILTER
-═══════════════════════════════════════════════════════════════════ --}}
-@php $cateringFilter = request('catering_type', 'all'); @endphp
-<div style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;padding-bottom:2px">
-    @foreach(['all' => 'All Catering', 'hall' => 'Hall Catering', 'external' => 'External Catering', 'corporate' => 'Corporate Meals'] as $val => $label)
-        <a href="{{ route($kRoute, ['date' => $date, 'catering_type' => $val === 'all' ? null : $val]) }}"
-           style="display:inline-block;flex-shrink:0;padding:5px 13px;border-radius:20px;font-size:.72rem;font-weight:660;text-decoration:none;border:1.5px solid {{ $cateringFilter === $val ? '#131110' : 'rgba(100,82,42,.18)' }};background:{{ $cateringFilter === $val ? '#131110' : 'transparent' }};color:{{ $cateringFilter === $val ? '#fdfaf5' : '#8a827a' }};white-space:nowrap">
-            {{ $label }}
-        </a>
+<nav class="kx-tabs" aria-label="Catering type">
+    @foreach(['all' => 'All', 'hall' => 'Hall', 'external' => 'External', 'corporate' => 'Corporate'] as $val => $label)
+    <a href="{{ route($kRoute, ['date' => $date, 'catering_type' => $val === 'all' ? null : $val]) }}" class="{{ $cateringFilter === $val ? '--on' : '' }}">{{ $label }}</a>
     @endforeach
-</div>
-
-{{-- ═══════════════════════════════════════════════════════════════
-     MEAL STRIP — compact 3-column, hidden when all zero + no events
-═══════════════════════════════════════════════════════════════════ --}}
-@if($hasAny || $hasMeals)
-<div class="ef-kit-meal-strip">
-    @php
-        $bfPct = $maxCovers > 0 ? round(($bfCount / $maxCovers) * 100) : 0;
-        $lnPct = $maxCovers > 0 ? round(($lnCount / $maxCovers) * 100) : 0;
-        $dnPct = $maxCovers > 0 ? round(($dnCount / $maxCovers) * 100) : 0;
-    @endphp
-    <div class="ef-kit-meal-pill bf {{ $bfCount === 0 ? 'zero' : '' }}">
-        <span class="ef-kit-meal-pill-icon"><i class="bi bi-cup-hot"></i></span>
-        <div class="ef-kit-meal-pill-count">{{ $bfCount }}</div>
-        <div class="ef-kit-meal-pill-label">Breakfast</div>
-        <div class="ef-kit-meal-bar">
-            <div class="ef-kit-meal-bar-fill" style="width:{{ $bfPct }}%"></div>
-        </div>
-    </div>
-    <div class="ef-kit-meal-pill ln {{ $lnCount === 0 ? 'zero' : '' }}">
-        <span class="ef-kit-meal-pill-icon"><i class="bi bi-brightness-high"></i></span>
-        <div class="ef-kit-meal-pill-count">{{ $lnCount }}</div>
-        <div class="ef-kit-meal-pill-label">Lunch</div>
-        <div class="ef-kit-meal-bar">
-            <div class="ef-kit-meal-bar-fill" style="width:{{ $lnPct }}%"></div>
-        </div>
-    </div>
-    <div class="ef-kit-meal-pill dn {{ $dnCount === 0 ? 'zero' : '' }}">
-        <span class="ef-kit-meal-pill-icon"><i class="bi bi-moon-stars"></i></span>
-        <div class="ef-kit-meal-pill-count">{{ $dnCount }}</div>
-        <div class="ef-kit-meal-pill-label">Dinner</div>
-        <div class="ef-kit-meal-bar">
-            <div class="ef-kit-meal-bar-fill" style="width:{{ $dnPct }}%"></div>
-        </div>
-    </div>
-</div>
-@endif
+</nav>
 
 {{-- ═══════════════════════════════════════════════════════════════
      EVENT CARDS / EMPTY STATE
 ═══════════════════════════════════════════════════════════════════ --}}
-@if(! $hasAny)
+@if(! $hasAny && ($corpMissing ?? collect())->isEmpty())
 
-    {{-- Compact actionable empty state --}}
-    <div class="ef-kit-empty">
-        <div class="ef-kit-empty-icon">🍽</div>
-        <div class="ef-kit-empty-title">Kitchen Schedule Clear</div>
-        <div class="ef-kit-empty-sub">
-            No events or corporate meal entries on {{ $dateObj->format('d F Y') }}.
-        </div>
-        <div class="ef-kit-empty-actions">
-@if($kStaff)
-            <a href="{{ route('hall.bookings.index') }}" class="ef-kit-btn ef-kit-btn-outline">
-                <i class="bi bi-calendar3"></i> View Bookings
-            </a>
-            <a href="{{ route('hall.bookings.create') }}" class="ef-kit-btn ef-kit-btn-primary">
-                <i class="bi bi-plus-lg"></i> Create Booking
-            </a>
+    <div class="kx-empty">
+        <i class="bi bi-check2-circle"></i>
+        <b>Nothing to cook {{ $isToday ? 'today' : 'on '.$dateObj->format('d M') }}</b>
+        @if($nextCook)
+        @php $nc = \Carbon\Carbon::parse($nextCook->booking_date); @endphp
+        <a href="{{ route($kRoute, ['date' => $nc->toDateString()]) }}" class="kx-next">
+            <span><small>Next cooking day</small>{{ $nc->isTomorrow() ? 'Tomorrow' : $nc->format('l') }}, {{ $nc->format('d M') }}</span>
+            <em>{{ $nextCook->orders }} {{ Str::plural('order', $nextCook->orders) }} · {{ number_format($nextCook->guests) }} guests</em>
+            <i class="bi bi-arrow-right"></i>
+        </a>
+        @elseif($kStaff)
+        <a href="{{ route('hall.bookings.create') }}" class="kx-next"><span><small>No upcoming food orders</small>Create a booking</span><i class="bi bi-plus-lg"></i></a>
         @endif
-            </div>
     </div>
 
 @else
 
-    @if($bookings->isNotEmpty())
-    <div class="ef-kit-section">
-        <i class="bi bi-list-ul"></i>
-        {{ $bookings->count() }} event{{ $bookings->count() === 1 ? '' : 's' }} · sorted by start time
-    </div>
+    @php
+        $corpMissing = $corpMissing ?? collect();
+        $showEvents = in_array($cateringFilter, ['all', 'hall', 'external'], true);
+        $showCorp = in_array($cateringFilter, ['all', 'corporate'], true);
+        $corpTotal = $bfCount + $lnCount + $dnCount - (int) $bookings->sum(fn ($b) => $b->number_of_people * ((int) $b->has_breakfast + (int) $b->has_lunch + (int) $b->has_dinner));
+    @endphp
 
+    @if($showEvents)
+    <header class="lane-h --evt">
+        <span class="lane-ic"><i class="bi bi-stars"></i></span>
+        <div><b>Events</b><small>Special orders · own menu each</small></div>
+        <em>{{ $bookings->count() ? $bookings->count().' today' : 'None' }}</em>
+    </header>
+    @if($bookings->isEmpty())
+    <div class="lane-none">No hall or outside catering on this day — routine kitchen.</div>
+    @endif
+    @endif
+
+    @if($bookings->isNotEmpty())
     <div class="ef-kit-cards">
         @foreach($bookings as $b)
             @php
@@ -830,8 +795,8 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
                                             @if(! empty($line['servings']))<small>{{ number_format($line['servings']) }} servings</small>@endif
                                             @if(! empty($line['notes']))<small>{{ $line['notes'] }}</small>@endif
                                         </span>
-                                        @if($line['recipe'])
-                                            <a href="{{ $kStaff ? route('kitchen.recipes.show', $line['recipe']) : route('employee.kitchen.calculator', ['recipe' => $line['recipe']->id, 'people' => $b->number_of_people]) }}" class="ef-kit-recipe ok"><i class="bi bi-journal-check"></i> Recipe</a>
+                                        @if($line['recipe'] && ($kStaff || $line['recipe']->is_active))
+                                            <a href="{{ $kStaff ? route('kitchen.recipes.show', $line['recipe']) : route('employee.kitchen.calculator', ['recipe' => $line['recipe']->id, 'people' => $b->number_of_people, 'from' => $date]) }}" class="ef-kit-recipe ok"><i class="bi bi-journal-check"></i> Recipe</a>
                                         @else
                                             <span class="ef-kit-recipe none">No recipe</span>
                                         @endif
@@ -862,11 +827,21 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
     </div>
     @endif
 
+    @if($showCorp)
+    <header class="lane-h --corp">
+        <span class="lane-ic"><i class="bi bi-building"></i></span>
+        <div><b>Daily corporate meals</b><small>Regular clients · Daily Meal Register</small></div>
+        <em>{{ number_format(max(0, $corpTotal)) }} meals</em>
+    </header>
+    @if($corpMissing->isNotEmpty())
+    <a href="{{ route('meal-register.entries.create') }}" class="lane-warn">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span><b>{{ $corpMissing->count() }} {{ Str::plural('client', $corpMissing->count()) }} not entered yet</b>{{ $corpMissing->take(3)->implode(', ') }}{{ $corpMissing->count() > 3 ? ' +'.($corpMissing->count() - 3) : '' }}</span>
+        <i class="bi bi-chevron-right"></i>
+    </a>
+    @endif
+    @endif
     @if($mealEntries->isNotEmpty())
-    <div class="ef-kit-section" style="margin-top:14px">
-        <i class="bi bi-building"></i>
-        {{ $mealEntries->count() }} corporate meal {{ Str::plural('entry', $mealEntries->count()) }} · from the Daily Meal Register
-    </div>
     <div class="ef-kit-corp-list">
         @foreach($mealEntries as $e)
             @php $its = $e->items->filter(fn ($i) => ($i->planned_count ?? 0) > 0 || ($i->actual_count ?? 0) > 0); @endphp
