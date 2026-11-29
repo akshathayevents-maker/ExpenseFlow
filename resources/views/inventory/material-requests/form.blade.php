@@ -12,6 +12,40 @@
 @endphp
 @push('styles')
 <style>
+.mr-hero{display:flex;align-items:center;gap:14px;margin:6px 0 12px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-emerald) 35%,var(--ef-ink)));color:#fff}
+.mr-hero h1{margin:0;font-size:1.3rem;font-weight:800;color:#fff}
+.mr-hero p{margin:3px 0 0;font-size:.82rem;color:rgba(255,255,255,.72)}
+.mr-hero-ic{flex:0 0 auto;width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;background:color-mix(in srgb,var(--ef-gold) 22%,transparent);color:var(--ef-gold-hi)}
+.mr-track{position:sticky;top:64px;z-index:15;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-bottom:14px;border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);box-shadow:var(--ef-shadow);overflow:hidden}
+.mr-tk{display:flex;align-items:center;gap:9px;padding:9px 12px;text-decoration:none;color:var(--ef-muted);border-right:1px solid var(--ef-border);min-width:0;position:relative}
+.mr-tk:last-child{border-right:0}
+.mr-tk:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
+.mr-tk>b{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.78rem;border:1.5px solid color-mix(in srgb,var(--acc) 45%,transparent);color:var(--acc)}
+.mr-tk>b .bi{display:none}
+.mr-tk>span{display:flex;flex-direction:column;font-size:.8rem;font-weight:800;min-width:0}
+.mr-tk small{font-weight:600;font-size:.7rem;color:var(--ef-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mr-tk.--done{color:var(--ef-ink)}
+.mr-tk.--done>b{background:var(--acc);border-color:var(--acc);color:#fff}
+.mr-tk.--done>b span{display:none}.mr-tk.--done>b .bi{display:block}
+.mr-tk.--done::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc)}
+.mr-bar-sum{display:flex;flex-direction:column;margin-right:auto;min-width:0}
+.mr-bar-sum b{font-size:1rem}
+.mr-bar-sum small{font-size:.76rem;color:var(--ef-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.mr-step{scroll-margin-top:130px;transition:box-shadow .2s}
+.mr-step:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent),var(--ef-shadow)}
+@media (max-width:639.98px){.mr-bar-sum{flex-basis:100%;flex-direction:row;align-items:baseline;gap:8px}.mr-bar-sum small{max-width:none}form[data-ic-form] .ic-sticky .ic-btn{flex:1;justify-content:center;white-space:nowrap;padding-left:8px;padding-right:8px}.mr-hero{padding:14px}.mr-hero h1{font-size:1.1rem}.mr-hero p{display:none}.mr-track{top:56px}.mr-tk{padding:8px;gap:6px;flex-direction:column;text-align:center}.mr-tk>span{align-items:center;font-size:.72rem}.mr-tk small{display:none}}
+.mr-step{position:relative;border-top:3px solid var(--acc);padding-top:14px}
+.mr-sh{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px dashed var(--ef-border)}
+.mr-n{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.9rem;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);border:1.5px solid color-mix(in srgb,var(--acc) 40%,transparent)}
+.mr-sh h2{margin:0;font-size:1.02rem;font-weight:800;display:flex;align-items:center;gap:7px}
+.mr-sh h2 .bi{color:var(--acc)}
+.mr-sh small{display:block;font-size:.78rem;color:var(--ef-muted);margin-top:1px}
+.mr-step .ic-tabs .ic-tab.--on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);color:var(--ef-ink)}
+.mr-step .ic-tabs .ic-tab.--on .bi{color:var(--acc)}
+.mr-step .ic-tabs[role=radiogroup]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;margin-bottom:12px;max-width:520px}
+.mr-step .ic-tabs[role=radiogroup] .ic-tab{justify-content:center;margin:0}
+@media (max-width:479.98px){.mr-step .ic-tabs[role=radiogroup] .ic-tab{flex-direction:column;gap:2px;font-size:.78rem;padding:6px 4px;min-height:56px !important}}
+.mr-step .ic-fields{padding:12px;border-radius:12px;background:var(--ef-bg-subtle)}
 .mrh-note{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px solid rgba(184,137,62,.35);background:rgba(184,137,62,.08);border-radius:12px;font-size:.86rem;line-height:1.4;color:var(--ef-ink)}
 .mrh-note[hidden]{display:none}
 .mrh-note .bi-magic{color:var(--ef-gold)}
@@ -33,10 +67,19 @@
 </style>
 @endpush
 <div class="ic-wrap" style="max-width:960px">
-    <div class="ic-head">
-        <a class="ic-back" href="{{ $mr ? route('inventory.material-requests.show', $mr) : route('inventory.home') }}"><i class="bi bi-arrow-left"></i> Back</a>
-        <h1>{{ $mr ? 'Edit ' . $mr->reference() : 'Request materials from store' }}</h1>
-    </div>
+    <a class="ic-back" href="{{ $mr ? route('inventory.material-requests.show', $mr) : route('inventory.home') }}"><i class="bi bi-arrow-left"></i> Back</a>
+    <header class="mr-hero">
+        <span class="mr-hero-ic"><i class="bi bi-basket2"></i></span>
+        <div style="min-width:0">
+            <h1>{{ $mr ? 'Edit ' . $mr->reference() : 'Request materials from store' }}</h1>
+            <p>Fill the 3 steps and send — the store approves and hands the items over; record what was used after cooking.</p>
+        </div>
+    </header>
+    <nav class="mr-track" aria-label="Progress">
+        @foreach([1 => ['What is it for?', '--ef-info'], 2 => ['Details', '--ef-gold'], 3 => ['Materials', '--ef-emerald']] as $n => [$l, $acc])
+            <a href="#mrStep{{ $n }}" class="mr-tk" data-tk="{{ $n }}" style="--acc:var({{ $acc }})"><b><span>{{ $n }}</span><i class="bi bi-check-lg"></i></b><span>{{ $l }}<small data-tk-s>—</small></span></a>
+        @endforeach
+    </nav>
 
     @if($errors->any())
         <div class="ic-err"><strong>Please fix:</strong><ul>@foreach(collect($errors->all())->unique()->take(12) as $e)<li>{{ $e }}</li>@endforeach</ul></div>
@@ -49,8 +92,8 @@
         @if(! empty($prefill['recipe_id']))<input type="hidden" name="recipe_id" value="{{ old('recipe_id', $prefill['recipe_id']) }}">@endif
 
         {{-- Step 1: what is it for --}}
-        <div class="ic-card">
-            <h2>1 · What is it for?</h2>
+        <div class="ic-card mr-step" id="mrStep1" style="--acc:var(--ef-info)">
+            <div class="mr-sh"><span class="mr-n">1</span><div><h2><i class="bi bi-bullseye"></i> What is it for?</h2><small>Daily meal, hall order or something else</small></div></div>
             <div class="ic-tabs" role="radiogroup">
                 @foreach(['meal' => ['bi-egg-fried', 'Daily meal'], 'hall' => ['bi-stars', 'Hall order'], 'other' => ['bi-box', 'Other']] as $k => [$icon, $label])
                     <label class="ic-tab {{ $source === $k ? '--on' : '' }}" style="cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px">
@@ -93,8 +136,8 @@
         </div>
 
         {{-- Step 2: details --}}
-        <div class="ic-card">
-            <h2>2 · Details</h2>
+        <div class="ic-card mr-step" id="mrStep2" style="--acc:var(--ef-gold)">
+            <div class="mr-sh"><span class="mr-n">2</span><div><h2><i class="bi bi-card-checklist"></i> Details</h2><small>Dishes, people and when it is needed</small></div></div>
             <div class="mrp-list" id="mrpList" aria-label="Preparations">
                 <div class="mrp-head" aria-hidden="true"><span>Preparation</span><span>People</span><span></span></div>
                 @foreach($preps as $i => $p)
@@ -163,8 +206,8 @@
         </div>
 
         {{-- Step 3: materials --}}
-        <div class="ic-card">
-            <h2>3 · Materials</h2>
+        <div class="ic-card mr-step" id="mrStep3" style="--acc:var(--ef-emerald)">
+            <div class="mr-sh"><span class="mr-n">3</span><div><h2><i class="bi bi-basket"></i> Materials</h2><small>Items and quantities to take from the store</small></div></div>
             <div class="mrh-note" id="hallNote" hidden aria-live="polite"></div>
             @if(! empty($quickItems['recent']) || ! empty($quickItems['frequent']))
                 <div style="margin-bottom:10px">
@@ -187,7 +230,7 @@
         </div>
 
         <div class="ic-sticky">
-            <span class="ic-total" style="font-size:1rem"><small>Materials</small><span id="icRows">0</span> item(s)</span>
+            <span class="mr-bar-sum"><b><span id="icRows">0</span> item(s)</b><small data-bar-for>Choose what it is for</small></span>
             <button type="submit" name="action" value="draft" class="ic-btn"><i class="bi bi-save"></i> Save draft</button>
             <button type="submit" name="action" value="submit" class="ic-btn ic-btn--gold"><i class="bi bi-send"></i> Send for approval</button>
         </div>
@@ -362,6 +405,27 @@
         if (!rows().some(r => r.querySelector('[data-prep-people]').value)) mealPeople();
     }
 
+
+    /* ── Progress tracker + bottom-bar summary ── */
+    const tk = n => document.querySelector('[data-tk="' + n + '"]');
+    function track() {
+        const src = document.querySelector('[data-source]:checked')?.value;
+        const pick = id => { const el = document.getElementById(id); return el?.value ? (el.selectedOptions?.[0]?.text || el.value) : ''; };
+        const who = t => { const p = t.split(' · '); return (p[1] || p[0] || '').trim(); };   // "Sat 28 Nov · Client · 50 guests" → Client
+        const forTxt = src === 'meal' ? who(pick('meal_entry_id')) : src === 'hall' ? who(pick('hall_booking_id')) : (document.getElementById('purpose')?.value || '');
+        const d1 = !!forTxt.trim();
+        const preps = rows().filter(r => r.querySelector('[data-prep-name]').value.trim()).length;
+        const d2 = !!date.value && (src === 'other' || preps > 0);
+        const items = parseInt(document.getElementById('icRows').textContent, 10) || 0;
+        [[1, d1, d1 ? forTxt : 'not chosen'], [2, d2, preps ? preps + ' dish' + (preps > 1 ? 'es' : '') + (maxPeople() ? ' · ' + maxPeople() + ' ppl' : '') : (date.value ? 'needed ' + date.value : '—')], [3, items > 0, items ? items + ' item' + (items > 1 ? 's' : '') : 'none yet']]
+            .forEach(([n, done, sub]) => { const t = tk(n); t.classList.toggle('--done', done); t.querySelector('[data-tk-s]').textContent = sub; });
+        const bf = document.querySelector('[data-bar-for]');
+        if (bf) bf.textContent = d1 ? 'For ' + forTxt + (date.value ? ' · ' + new Date(date.value + 'T00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short'}) : '') : 'Choose what it is for';
+    }
+    document.querySelector('form[data-ic-form]').addEventListener('input', track);
+    document.querySelector('form[data-ic-form]').addEventListener('change', track);
+    document.addEventListener('ic-grid-total', () => setTimeout(track, 0));
+    track();
     document.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => window.icGrids?.request?.addItem(b.dataset.quick)));
     document.addEventListener('ic-grid-total', e => { if (e.detail.mode === 'request') document.getElementById('icRows').textContent = e.detail.rows; });
     document.getElementById('recipeSuggest')?.addEventListener('change', e => {

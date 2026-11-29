@@ -63,7 +63,9 @@ class PurchasePlanController extends Controller
         $unconfigured = $this->planningService->unconfiguredEmptyCount();
         $categories = $suggestions->pluck('category')->filter()->unique('id')->sortBy('name')->values();
 
-        return view('admin.purchase-plans.suggestions', compact('suggestions', 'unconfigured', 'categories'));
+        $trackedCount = \App\Models\InventoryItem::active()->where('minimum_stock', '>', 0)->count();
+
+        return view('admin.purchase-plans.suggestions', compact('suggestions', 'unconfigured', 'categories', 'trackedCount'));
     }
 
     public function create(): View

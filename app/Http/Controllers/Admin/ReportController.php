@@ -27,7 +27,13 @@ class ReportController extends Controller
             'active_vendors'         => Vendor::where('is_active', true)->count(),
         ];
 
-        return view('admin.reports.index', compact('summary'));
+        // this month at a glance — same numbers as Business insights
+        $insights = app(\App\Services\BusinessInsightsService::class);
+        $p = $insights->period('month');
+        $month = $insights->summary($p['from'], $p['to']);
+        $position = $insights->position();
+
+        return view('admin.reports.index', compact('summary', 'month', 'position', 'p'));
     }
 
     public function employee(Request $request): View

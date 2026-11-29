@@ -126,7 +126,7 @@ return [
             'items' => [
                 ['label' => 'Analytics', 'icon' => 'bi-graph-up-arrow', 'route' => 'admin.analytics.index', 'access' => 'admin',
                     'active' => ['admin.analytics.index'], 'keywords' => 'charts trends'],
-                ['label' => 'Expense Reports', 'icon' => 'bi-file-earmark-bar-graph', 'route' => 'admin.reports.index', 'access' => 'admin',
+                ['label' => 'All Reports', 'icon' => 'bi-file-earmark-bar-graph', 'route' => 'admin.reports.index', 'access' => 'admin',
                     'active' => ['admin.reports.*'], 'keywords' => 'ledger vendor category monthly daily reimbursement'],
                 ['label' => 'Store & Loss Reports', 'icon' => 'bi-shield-check', 'route' => 'inventory.reports.index', 'access' => 'hall',
                     'active' => ['inventory.reports.*'], 'keywords' => 'wastage consumption movements cost per guest loss'],

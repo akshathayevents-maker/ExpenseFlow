@@ -27,11 +27,21 @@ it('suggests low items and recently used empty items, minus what is already comi
     expect(app(PurchasePlanningService::class)->unconfiguredEmptyCount())->toBe(1);
 
     $this->actingAs($admin)->get(route('admin.purchase-plans.suggestions'))->assertOk()
-        ->assertSee('Purchase suggestions')->assertSee('Toor Dal')->assertSee('used 12 kg in 30 days')
+        ->assertSee('to buy now')->assertSee('Toor Dal')->assertSee('used 12 kg in 30 days')
         ->assertSee('Already on order')->assertSee('Create plan with selected')->assertSee('₹900')
-        ->assertSee('1</b> empty item', false)->assertSee('Rock Salt')->assertSee('you decide')->assertSee('Out · no minimum');
+        ->assertSee('Never stocked')->assertSee('Rock Salt')->assertSee('set qty')   // empty, no minimum, never moved
+        ->assertSee('Buy now')->assertSee('Running low');
+    expect($s['Rock Salt']->never_stocked)->toBeTrue()->and($s['Toor Dal']->never_stocked)->toBeFalse();
 
     // picked items arrive ticked on the plan form
     $html = $this->get(route('inventory.plans.create', ['pick' => [$dal->id]]))->assertOk()->getContent();
     expect($html)->toMatch('/value="'.$dal->id.'">\s*<input type="checkbox" name="items\[\d+\]\[selected\]" value="1" class="item-checkbox" checked/');
+});
+
+it('says reorder levels are missing instead of "nothing urgent" when no item has a minimum', function () {
+    $admin = icUser('admin');
+    icItem('Saffron', 'grams', 0);   // in the catalogue, never stocked, no minimum
+
+    $this->actingAs($admin)->get(route('inventory.plans.suggestions'))->assertOk()
+        ->assertSee('Reorder levels are not set yet')->assertSee('1 item was never stocked')->assertDontSee('Nothing urgent to buy');
 });

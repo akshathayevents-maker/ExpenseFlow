@@ -20,13 +20,13 @@
 @push('styles')
 <style>
 /* Request advance — hero "you can take", big amount with quick picks, reasons, clear deduction note. --ef tokens only. */
-.av{max-width:1040px}
+.av{max-width:640px;margin:0 auto}
 .av-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .av-head h1{margin:0;font-size:1.4rem;font-weight:800;letter-spacing:-.02em}
 .av-head p{margin:2px 0 0;font-size:.84rem;color:var(--ef-muted)}
 .av-grid{display:grid;gap:14px}
-@media (max-width:899.98px){.av-side{order:-1}}
-@media (min-width:900px){.av-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.av-side{position:sticky;top:76px}}
+/* one column on every screen: eligibility first, then the form (same as mobile) */
+.av-side{order:-1}
 .av-card{border:1px solid var(--ef-border);border-radius:16px;background:var(--ef-surface);box-shadow:var(--ef-shadow);overflow:hidden;min-width:0}
 .av-hero{padding:18px 20px;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-emerald) 40%,var(--ef-ink)));color:#fff}
 .av-hero small{display:block;font-size:.7rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ef-gold-hi)}

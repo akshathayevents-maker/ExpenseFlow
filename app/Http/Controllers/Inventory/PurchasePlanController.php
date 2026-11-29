@@ -30,14 +30,50 @@ class PurchasePlanController extends Controller
             'done' => (clone $base)->whereIn('status', ['completed', 'cancelled'])->count(),
             'all' => (clone $base)->count(),
         ];
-        $plans = (clone $base)->with('creator:id,name')->withCount('items')->withCount('purchases')
+        $estSql = \App\Models\PurchasePlanItem::selectRaw('COALESCE(SUM(COALESCE(estimated_unit_cost, 0) * COALESCE(approved_quantity, suggested_quantity)), 0)')
+            ->whereColumn('purchase_plan_id', 'purchase_plans.id');
+        $spentSql = \App\Models\Purchase::selectRaw('COALESCE(SUM(grand_total), 0)')->whereColumn('purchase_plan_id', 'purchase_plans.id')
+            ->whereNotIn('status', ['cancelled', 'rejected']);
+        // headline numbers for the banner / insight strip (same visibility as the list)
+        $insight = [
+            'waiting_value' => (float) \App\Models\PurchasePlanItem::whereIn('purchase_plan_id', (clone $base)->where('status', 'submitted')->select('id'))->selectRaw('COALESCE(SUM(COALESCE(estimated_unit_cost, 0) * suggested_quantity), 0) AS v')->value('v'),
+            'oldest_waiting' => (clone $base)->where('status', 'submitted')->min('submitted_at'),
+            'to_buy_value' => (float) \App\Models\PurchasePlanItem::whereIn('purchase_plan_id', (clone $base)->where('status', 'approved')->select('id'))->selectRaw('COALESCE(SUM(COALESCE(estimated_unit_cost, 0) * COALESCE(approved_quantity, suggested_quantity)), 0) AS v')->value('v'),
+            'to_buy' => (clone $base)->where('status', 'approved')->count(),
+            'receiving' => (clone $base)->where('status', 'ordered')->count(),
+            'spent_month' => (float) \App\Models\Purchase::whereIn('purchase_plan_id', (clone $base)->select('id'))->whereNotIn('status', ['cancelled', 'rejected'])
+                ->where('purchase_date', '>=', now('Asia/Kolkata')->startOfMonth()->toDateString())->sum('grand_total'),
+            'overdue' => (clone $base)->whereIn('status', ['draft', 'submitted', 'approved'])->whereDate('planned_date', '<', now('Asia/Kolkata')->toDateString())->count(),
+        ];
+        $openPurchaseSql = \App\Models\Purchase::selectRaw('MIN(purchase_date)')->whereColumn('purchase_plan_id', 'purchase_plans.id')
+            ->whereIn('status', ['approved', 'partially_received']);
+        // goods bought more than 2 days ago and still not received (money out, stock not in)
+        $insight['receiving_late'] = \App\Models\Purchase::whereIn('purchase_plan_id', (clone $base)->select('id'))->whereIn('status', ['approved', 'partially_received'])
+            ->whereDate('purchase_date', '<=', now('Asia/Kolkata')->subDays(2)->toDateString())->count();
+        $insight['unpriced_waiting'] = (clone $base)->where('status', 'submitted')
+            ->whereDoesntHave('items', fn ($q) => $q->where('estimated_unit_cost', '>', 0))->count();
+        $plans = (clone $base)->select('purchase_plans.*')->addSelect(['est_total' => $estSql, 'spent_total' => $spentSql, 'open_since' => $openPurchaseSql])
+            ->with('creator:id,name')->withCount('items')->withCount('purchases')
             ->when($tab === 'mine', fn ($q) => $q->where('created_by', $u->id)->whereNotIn('status', ['completed', 'cancelled']))
             ->when($tab === 'approve', fn ($q) => $q->where('status', 'submitted'))
             ->when($tab === 'buy', fn ($q) => $q->whereIn('status', ['approved', 'ordered']))
             ->when($tab === 'done', fn ($q) => $q->whereIn('status', ['completed', 'cancelled']))
             ->latest('id')->paginate(20)->withQueryString();
 
-        return view('inventory.plans.index', compact('plans', 'counts', 'tab', 'all'));
+        // right rail: what the next plan should contain, and what was bought recently through plans
+        $sug = app(\App\Services\PurchasePlanningService::class)->getSuggestions();
+        $lowSnap = [
+            'now' => $sug->where('covered', false)->where('priority', 'urgent')->values(),
+            'low' => $sug->where('covered', false)->whereIn('priority', ['high', 'normal'])->values(),
+            'ranout' => $sug->where('covered', false)->where('priority', 'empty')->where('never_stocked', false)->count(),
+            'never' => $sug->where('covered', false)->where('priority', 'empty')->where('never_stocked', true)->count(),
+            'covered' => $sug->where('covered', true)->count(),
+        ];
+        $recentBuys = \App\Models\Purchase::with('vendor:id,name')->whereIn('purchase_plan_id', (clone $base)->select('id'))
+            ->whereNotIn('status', ['cancelled', 'rejected'])->latest('purchase_date')->latest('id')->take(5)
+            ->get(['id', 'vendor_id', 'supplier_name', 'purchase_date', 'grand_total', 'status', 'purchase_plan_id']);
+
+        return view('inventory.plans.index', compact('plans', 'counts', 'tab', 'all', 'insight', 'lowSnap', 'recentBuys'));
     }
 
     public function create(Request $request): View
@@ -85,6 +121,20 @@ class PurchasePlanController extends Controller
         }
 
         return array_values($rows);
+    }
+
+    /** Low-stock suggestions for anyone who can prepare a plan (same page as the admin one; picks go to the plan form). */
+    public function suggestions(\App\Services\PurchasePlanningService $planning): View
+    {
+        $this->authorize('create', PurchasePlan::class);
+        $suggestions = $planning->getSuggestions();
+
+        return view('admin.purchase-plans.suggestions', [
+            'suggestions' => $suggestions,
+            'unconfigured' => $planning->unconfiguredEmptyCount(),
+            'categories' => $suggestions->pluck('category')->filter()->unique('id')->sortBy('name')->values(),
+            'trackedCount' => \App\Models\InventoryItem::active()->where('minimum_stock', '>', 0)->count(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

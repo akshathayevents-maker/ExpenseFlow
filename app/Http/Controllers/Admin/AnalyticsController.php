@@ -3,107 +3,63 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\ExpenseCategory;
-use App\Models\ExpenseRequest;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
-use App\Models\User;
-use App\Models\Vendor;
+use App\Services\BusinessInsightsService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AnalyticsController extends Controller
 {
-    public function index(Request $request): View
+    /** Owner's analytics: money in / out, cost per plate, wastage, receivables, trend — see BusinessInsightsService. */
+    public function index(Request $request, BusinessInsightsService $insights): View
     {
-        $from = $request->get('from', now()->startOfYear()->toDateString());
-        $to   = $request->get('to', now()->toDateString());
-        $dateRange = [$from, $to . ' 23:59:59'];
-        $settledStatuses = ['paid', 'reimbursed', 'completed'];
+        $f = $request->validate([
+            'period' => ['nullable', 'in:month,last_month,quarter,year,custom'],
+            'from' => ['nullable', 'date', 'required_if:period,custom'],
+            'to' => ['nullable', 'date'],
+        ]);
+        $p = $insights->period($f['period'] ?? null, $f['from'] ?? null, $f['to'] ?? null);
+        $days = $p['from']->diffInDays($p['to']) + 1;
+        $prevTo = $p['from']->subDay()->endOfDay();
+        $prevFrom = $prevTo->subDays($days - 1)->startOfDay();
 
-        $topCategories = ExpenseCategory::withSum(['expenseRequests as total' => fn ($q) =>
-                $q->whereBetween('expense_requests.created_at', $dateRange)
-                  ->whereIn('expense_requests.status', $settledStatuses)
-            ], 'amount')
-            ->whereHas('expenseRequests', fn ($q) =>
-                $q->whereBetween('expense_requests.created_at', $dateRange)
-                  ->whereIn('expense_requests.status', $settledStatuses)
-            )
-            ->orderByDesc('total')
-            ->limit(5)
-            ->get();
-
-        $topEmployees = User::whereIn('role', ['employee', 'manager'])
-            ->withSum(['expenseRequests as total' => fn ($q) =>
-                $q->whereBetween('expense_requests.created_at', $dateRange)
-                  ->whereIn('expense_requests.status', $settledStatuses)
-            ], 'amount')
-            ->whereHas('expenseRequests', fn ($q) =>
-                $q->whereBetween('expense_requests.created_at', $dateRange)
-                  ->whereIn('expense_requests.status', $settledStatuses)
-            )
-            ->orderByDesc('total')
-            ->limit(5)
-            ->get();
-
-        $topVendors = Vendor::withSum(['expenseRequests as total' => fn ($q) =>
-                $q->whereBetween('expense_requests.created_at', $dateRange)
-                  ->whereIn('expense_requests.status', $settledStatuses)
-            ], 'amount')
-            ->whereHas('expenseRequests', fn ($q) =>
-                $q->whereBetween('expense_requests.created_at', $dateRange)
-                  ->whereIn('expense_requests.status', $settledStatuses)
-            )
-            ->orderByDesc('total')
-            ->limit(5)
-            ->get();
-
-        $monthlyTrend = ExpenseRequest::selectRaw("TO_CHAR(created_at, 'Mon YYYY') as month, EXTRACT(YEAR FROM created_at)*100+EXTRACT(MONTH FROM created_at) as sort_key, SUM(amount) as total, COUNT(*) as count")
-            ->whereBetween('created_at', $dateRange)
-            ->whereIn('status', $settledStatuses)
-            ->groupByRaw("TO_CHAR(created_at, 'Mon YYYY'), EXTRACT(YEAR FROM created_at)*100+EXTRACT(MONTH FROM created_at)")
-            ->orderBy('sort_key')
-            ->get();
-
-        $grandTotal = ExpenseRequest::whereBetween('created_at', $dateRange)
-            ->whereIn('status', $settledStatuses)
-            ->sum('amount');
-
-        return view('admin.analytics.index', compact(
-            'from', 'to', 'topCategories', 'topEmployees',
-            'topVendors', 'monthlyTrend', 'grandTotal'
-        ));
+        return view('admin.analytics.index', [
+            'p' => $p,
+            'now' => $insights->summary($p['from'], $p['to']),
+            'prev' => $insights->summary($prevFrom, $prevTo),
+            'prevLabel' => $prevFrom->format('d M Y').' – '.$prevTo->format('d M Y'),
+            'position' => $insights->position(),
+            'trend' => $insights->trend(),
+            'b' => $insights->breakdowns($p['from'], $p['to']),
+        ]);
     }
 
     public function inventory(Request $request): View
     {
         $from = $request->get('from', now()->startOfMonth()->toDateString());
-        $to   = $request->get('to', now()->toDateString());
-        $dateRange = [$from, $to . ' 23:59:59'];
+        $to = $request->get('to', now()->toDateString());
+        $dateRange = [$from, $to.' 23:59:59'];
 
         $topUsed = InventoryItem::with('category')
-            ->withSum(['transactions as used_qty' => fn ($q) =>
-                $q->where('type', 'usage')
-                  ->whereBetween('inventory_transactions.created_at', $dateRange)
+            ->withSum(['transactions as used_qty' => fn ($q) => $q->where('type', 'usage')
+                ->whereBetween('inventory_transactions.created_at', $dateRange),
             ], 'quantity')
-            ->whereHas('transactions', fn ($q) =>
-                $q->where('type', 'usage')
-                  ->whereBetween('inventory_transactions.created_at', $dateRange)
-                  ->where('quantity', '>', 0)
+            ->whereHas('transactions', fn ($q) => $q->where('type', 'usage')
+                ->whereBetween('inventory_transactions.created_at', $dateRange)
+                ->where('quantity', '>', 0)
             )
             ->orderByDesc('used_qty')
             ->limit(10)
             ->get();
 
         $topWasted = InventoryItem::with('category')
-            ->withSum(['transactions as wasted_qty' => fn ($q) =>
-                $q->where('type', 'wastage')
-                  ->whereBetween('inventory_transactions.created_at', $dateRange)
+            ->withSum(['transactions as wasted_qty' => fn ($q) => $q->where('type', 'wastage')
+                ->whereBetween('inventory_transactions.created_at', $dateRange),
             ], 'quantity')
-            ->whereHas('transactions', fn ($q) =>
-                $q->where('type', 'wastage')
-                  ->whereBetween('inventory_transactions.created_at', $dateRange)
-                  ->where('quantity', '>', 0)
+            ->whereHas('transactions', fn ($q) => $q->where('type', 'wastage')
+                ->whereBetween('inventory_transactions.created_at', $dateRange)
+                ->where('quantity', '>', 0)
             )
             ->orderByDesc('wasted_qty')
             ->limit(10)

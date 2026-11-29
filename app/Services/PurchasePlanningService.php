@@ -21,7 +21,8 @@ class PurchasePlanningService
      *  - items with a reorder level at or below it → top up to maximum (or 2 × minimum)
      *  - items without a reorder level that are empty but were issued to the kitchen in the last USAGE_DAYS → one period's usage
      * minus what is already coming (open purchases) or planned (plans waiting approval / approved, not yet bought).
-     * Each item gets: suggested_quantity, deficit, priority, reason, used_recent, on_order, in_plans, covered, tracked.
+     * Each item gets: suggested_quantity, deficit, priority, reason, used_recent, on_order, in_plans, covered, tracked,
+     * coming_from (open purchases / plans with ref, supplier, qty, status, url), last_moved_at, never_stocked (empty and no stock movement ever — a catalogue entry nobody has bought yet).
      */
     public function getSuggestions(): Collection
     {
@@ -36,13 +37,36 @@ class PurchasePlanningService
             ->selectRaw('inventory_item_id, SUM(COALESCE(approved_quantity, suggested_quantity)) AS q')
             ->groupBy('inventory_item_id')->pluck('q', 'inventory_item_id')->map(fn ($q) => (float) $q);
         $usedIds = $used->filter(fn ($q) => $q > 0)->keys()->all();
+        // last stock movement per item: an empty item that never moved was never stocked (catalogue only), not "ran out"
+        $lastMoved = InventoryTransaction::selectRaw('inventory_item_id, MAX(created_at) AS m')->groupBy('inventory_item_id')->pluck('m', 'inventory_item_id');
+        // where the coming quantity comes from (open purchases + plans), so the page can say "2 kg on PO-00004 from DP Store"
+        $comingFrom = [];
+        PurchaseItem::with('purchase:id,vendor_id,supplier_name,status,purchase_date', 'purchase.vendor:id,name')
+            ->whereHas('purchase', fn ($q) => $q->whereIn('status', ['submitted', 'approved', 'partially_received']))
+            ->get(['id', 'purchase_id', 'inventory_item_id', 'base_quantity', 'received_base_quantity', 'closed_base_quantity'])
+            ->each(function ($pi) use (&$comingFrom) {
+                $left = round((float) $pi->base_quantity - (float) $pi->received_base_quantity - (float) $pi->closed_base_quantity, 3);
+                if ($left > 0) {
+                    $comingFrom[$pi->inventory_item_id][] = ['kind' => 'purchase', 'ref' => $pi->purchase->reference(), 'who' => $pi->purchase->supplierLabel(), 'qty' => $left,
+                        'status' => $pi->purchase->statusLabel(), 'date' => $pi->purchase->purchase_date?->format('d M'), 'url' => route('inventory.purchases.show', $pi->purchase_id)];
+                }
+            });
+        PurchasePlanItem::with('plan:id,title,status')->whereHas('plan', fn ($q) => $q->whereIn('status', ['submitted', 'approved']))
+            ->get(['id', 'purchase_plan_id', 'inventory_item_id', 'suggested_quantity', 'approved_quantity'])
+            ->each(function ($pp) use (&$comingFrom) {
+                $comingFrom[$pp->inventory_item_id][] = ['kind' => 'plan', 'ref' => $pp->plan->reference(), 'who' => $pp->plan->title, 'qty' => (float) ($pp->approved_quantity ?? $pp->suggested_quantity),
+                    'status' => $pp->plan->status === 'submitted' ? 'Waiting approval' : 'Approved – to buy', 'date' => null, 'url' => route('inventory.plans.show', $pp->purchase_plan_id)];
+            });
 
         return InventoryItem::with('category')->active()
             // below minimum, or empty (with or without a minimum — empty untracked items are listed last, quantity left to the user)
             ->where(fn ($q) => $q->where(fn ($w) => $w->where('minimum_stock', '>', 0)->whereColumn('current_stock', '<=', 'minimum_stock'))
                 ->orWhere('current_stock', '<=', 0))
             ->get()
-            ->map(function ($item) use ($used, $onOrder, $inPlans) {
+            ->map(function ($item) use ($used, $onOrder, $inPlans, $lastMoved, $comingFrom) {
+                $item->coming_from = $comingFrom[$item->id] ?? [];
+                $item->last_moved_at = isset($lastMoved[$item->id]) ? \Illuminate\Support\Carbon::parse($lastMoved[$item->id]) : null;
+                $item->never_stocked = $item->last_moved_at === null && (float) $item->current_stock <= 0;
                 $tracked = (float) $item->minimum_stock > 0;
                 $recent = round((float) ($used[$item->id] ?? 0), 3);
                 $coming = round((float) ($onOrder[$item->id] ?? 0) + (float) ($inPlans[$item->id] ?? 0), 3);

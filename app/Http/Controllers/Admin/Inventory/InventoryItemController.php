@@ -8,12 +8,13 @@ use App\Http\Requests\Inventory\InventoryTransactionRequest;
 use App\Models\InventoryCategory;
 use App\Models\InventoryItem;
 use App\Models\InventoryItemAlias;
-use App\Models\InventoryUnitConversion;
 use App\Models\InventoryTransaction;
+use App\Models\InventoryUnitConversion;
 use App\Services\AuditLogService;
 use App\Services\Inventory\ItemCatalogueService;
 use App\Services\Inventory\ItemSearchService;
 use App\Services\InventoryService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,44 +23,55 @@ class InventoryItemController extends Controller
 {
     public function __construct(
         private InventoryService $inventoryService,
-        private AuditLogService  $audit,
+        private AuditLogService $audit,
         private ItemSearchService $search,
         private ItemCatalogueService $catalogue,
     ) {}
 
     public function index(Request $request): View
     {
-        $filters = $request->only(['search', 'category_id', 'status', 'stock_status', 'review']);
+        $filters = $request->only(['search', 'category_id', 'status', 'stock_status', 'review', 'sort']);
 
         $items = InventoryItem::with('category')
             // shared catalogue search (English / Tamil / aliases) + SKU
             ->when($filters['search'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w
                 ->whereIn('id', $this->search->matchingIds($v) ?: [0])
-                ->orWhereRaw('LOWER(sku) LIKE ?', ['%' . mb_strtolower($v) . '%'])
+                ->orWhereRaw('LOWER(sku) LIKE ?', ['%'.mb_strtolower($v).'%'])
             ))
             ->when($filters['review'] ?? null, fn ($q) => $q->where('needs_review', true))
             ->when($filters['category_id'] ?? null, fn ($q, $v) => $q->where('inventory_category_id', $v))
             ->when($filters['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
             ->when($filters['stock_status'] ?? null, function ($q, $v) {
                 match ($v) {
-                    'low'     => $q->lowStock(),
-                    'out'     => $q->outOfStock(),
-                    'critical'=> $q->critical(),
-                    default   => null,
+                    'low' => $q->lowStock(),
+                    'out' => $q->outOfStock(),
+                    'critical' => $q->critical(),
+                    'nomin' => $q->where(fn ($w) => $w->whereNull('minimum_stock')->orWhere('minimum_stock', '<=', 0)),
+                    'ok' => $q->where('current_stock', '>', 0)->whereColumn('current_stock', '>', 'minimum_stock'),
+                    default => null,
                 };
             })
-            ->orderBy('name')
+            ->when(true, function ($q) use ($request) {
+                match ($request->query('sort')) {
+                    'stock' => $q->orderBy('current_stock')->orderBy('name'),
+                    'value' => $q->orderByRaw('(current_stock * COALESCE(average_cost, 0)) DESC')->orderBy('name'),
+                    'recent' => $q->latest('id'),
+                    default => $q->orderBy('name'),
+                };
+            })
             ->paginate(25)
             ->withQueryString();
 
         $categories = InventoryCategory::active()->orderBy('name')->get();
 
         $stats = [
-            'total_active'   => InventoryItem::active()->count(),
-            'low_stock'      => InventoryItem::active()->lowStock()->count(),
-            'out_of_stock'   => InventoryItem::active()->outOfStock()->count(),
-            'critical'       => InventoryItem::active()->critical()->count(),
-            'needs_review'   => InventoryItem::where('needs_review', true)->count(),
+            'total_active' => InventoryItem::active()->count(),
+            'low_stock' => InventoryItem::active()->lowStock()->count(),
+            'out_of_stock' => InventoryItem::active()->outOfStock()->count(),
+            'critical' => InventoryItem::active()->critical()->count(),
+            'needs_review' => InventoryItem::where('needs_review', true)->count(),
+            'no_minimum' => InventoryItem::active()->where(fn ($w) => $w->whereNull('minimum_stock')->orWhere('minimum_stock', '<=', 0))->count(),
+            'in_stock_ok' => InventoryItem::active()->where('current_stock', '>', 0)->whereColumn('current_stock', '>', 'minimum_stock')->count(),
             'inventory_value' => (float) InventoryItem::active()
                 ->selectRaw('COALESCE(SUM(current_stock * average_cost), 0) as val')
                 ->value('val'),
@@ -76,6 +88,7 @@ class InventoryItemController extends Controller
     public function create(): View
     {
         $categories = InventoryCategory::active()->orderBy('name')->get();
+
         return view('admin.inventory.items.create', compact('categories'));
     }
 
@@ -86,6 +99,7 @@ class InventoryItemController extends Controller
         }
         $item = InventoryItem::create(collect($request->validated())->except('confirm_duplicate')->all());
         $this->audit->log('created', 'inventory_item', $item->id, $item->name);
+
         return redirect()->route('admin.inventory.items.show', $item)->with('success', 'Item created.');
     }
 
@@ -97,19 +111,28 @@ class InventoryItemController extends Controller
             ->with('creator')
             ->when($request->get('type'), fn ($q, $v) => $q->where('type', $v))
             ->when($request->get('from'), fn ($q, $v) => $q->whereDate('created_at', '>=', $v))
-            ->when($request->get('to'),   fn ($q, $v) => $q->whereDate('created_at', '<=', $v))
+            ->when($request->get('to'), fn ($q, $v) => $q->whereDate('created_at', '<=', $v))
             ->paginate(20)
             ->withQueryString();
 
         $activeAlerts = $item->activeAlerts()->get();
+        // one page for view + edit: the edit form lives in the "Details" tab
+        $categories = InventoryCategory::active()->orderBy('name')->get();
+        $since = now()->subDays(30);
+        $insight = [
+            'used_30' => (float) $item->transactions()->where('created_at', '>=', $since)->whereIn('type', ['material_issue', 'usage'])->get()->sum(fn ($t) => abs((float) $t->quantity)),
+            'bought_30' => (float) $item->transactions()->where('created_at', '>=', $since)->whereIn('type', ['purchase', 'purchase_receipt'])->get()->sum(fn ($t) => abs((float) $t->quantity)),
+            'last_move' => $item->transactions()->latest('created_at')->first(),
+            'moves' => $item->transactions()->count(),
+        ];
 
-        return view('admin.inventory.items.show', compact('item', 'transactions', 'activeAlerts'));
+        return view('admin.inventory.items.show', compact('item', 'transactions', 'activeAlerts', 'categories', 'insight'));
     }
 
-    public function edit(InventoryItem $item): View
+    public function edit(InventoryItem $item): RedirectResponse
     {
-        $categories = InventoryCategory::active()->orderBy('name')->get();
-        return view('admin.inventory.items.edit', compact('item', 'categories'));
+        // view and edit are one page now — the form is the "Details" tab
+        return redirect()->to(route('admin.inventory.items.show', $item).'#details');
     }
 
     public function update(InventoryItemRequest $request, InventoryItem $item): RedirectResponse
@@ -121,6 +144,7 @@ class InventoryItemController extends Controller
         // an admin saving the item counts as reviewing it
         $item->update(collect($request->validated())->except('confirm_duplicate')->all() + ['needs_review' => false]);
         $this->audit->log('updated', 'inventory_item', $item->id, $item->name, $old, $item->fresh()->only(['name', 'name_ta', 'minimum_stock', 'status']));
+
         return redirect()->route('admin.inventory.items.show', $item)->with('success', 'Item updated.');
     }
 
@@ -146,15 +170,32 @@ class InventoryItemController extends Controller
                 [], ['quantity' => $data['quantity'], 'type' => $data['type']]
             );
 
-            return back()->with('success', InventoryTransaction::typeLabels()[$data['type']] . ' recorded.');
+            return back()->with('success', InventoryTransaction::typeLabels()[$data['type']].' recorded.');
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
     }
 
+    /** Quick edit of reorder levels from the catalogue list (minimum / maximum only). */
+    public function levels(Request $request, InventoryItem $item): JsonResponse|RedirectResponse
+    {
+        $d = $request->validate([
+            'minimum_stock' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'maximum_stock' => ['nullable', 'numeric', 'min:0', 'max:10000000', 'gte:minimum_stock'],
+        ], ['maximum_stock.gte' => 'Maximum must be at least the minimum.']);
+        $before = ['min' => (float) $item->minimum_stock, 'max' => (float) $item->maximum_stock];
+        $item->update(['minimum_stock' => $d['minimum_stock'], 'maximum_stock' => $d['maximum_stock'] ?? null]);
+        $this->audit->log('levels_updated', 'inventory_item', $item->id, $item->name.': min '.$before['min'].'→'.$item->minimum_stock.', max '.$before['max'].'→'.$item->maximum_stock);
+
+        return $request->wantsJson()
+            ? response()->json(['ok' => true, 'minimum_stock' => (float) $item->minimum_stock, 'maximum_stock' => (float) $item->maximum_stock, 'current_stock' => (float) $item->current_stock])
+            : back()->with('success', 'Levels saved for '.$item->name.'.');
+    }
+
     public function toggleStatus(InventoryItem $item): RedirectResponse
     {
         $item->update(['status' => $item->status === 'active' ? 'inactive' : 'active']);
+
         return back()->with('success', 'Status updated.');
     }
 

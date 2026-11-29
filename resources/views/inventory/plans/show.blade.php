@@ -1,5 +1,6 @@
 <x-admin-layout :title="$plan->reference().' · '.$plan->title">
 @include('inventory.plans._style')
+@include('inventory._confirm')
 @php
     $q = fn ($n) => rtrim(rtrim(number_format((float) $n, 3, '.', ''), '0'), '.') ?: '0';
     $lines = collect($progress['lines']);
@@ -183,7 +184,14 @@
                 <form method="POST" action="{{ route('inventory.plans.submit', $plan) }}">@csrf<button class="pl-btn --main"><i class="bi bi-send"></i> Send for approval</button></form>
             @endcan
             @can('cancel', $plan)
-                <form method="POST" action="{{ route('inventory.plans.cancel', $plan) }}" onsubmit="return confirm('Cancel this plan?')">@csrf<button class="pl-btn --bad"><i class="bi bi-x-circle"></i> Cancel</button></form>
+                @php
+                    $cancelPoints = ['It can\'t be approved or bought after this.', 'This can\'t be undone.'];
+                @endphp
+                <form method="POST" action="{{ route('inventory.plans.cancel', $plan) }}" data-confirm-tone="bad"
+                      data-confirm-title="Cancel this plan?"
+                      data-confirm-what="{{ $plan->reference() }} · {{ $plan->title }} · {{ $plan->items->count() }} {{ Str::plural('item', $plan->items->count()) }}"
+                      data-confirm-points='@json($cancelPoints)'
+                      data-confirm-ok="Yes, cancel plan">@csrf<button class="pl-btn --bad"><i class="bi bi-x-circle"></i> Cancel</button></form>
             @endcan
         </div>
     </header>

@@ -261,3 +261,15 @@ it('shows on the purchase page what it needs next, payment and bill status, and 
     $this->post(route('inventory.purchases.receipts.undo', [$p, $r]), ['reason' => 'test undo']);
     $this->get(route('inventory.purchases.show', $p))->assertSee('undone receipt')->assertSee('test undo');
 });
+
+it('shows the low-stock suggestions to employees and sends picks to the plan form', function () {
+    $emp = icUser();
+    $low = icItem('Toor Dal', 'kg', 1);
+    $low->update(['minimum_stock' => 10]);
+
+    $this->actingAs($emp)->get(route('inventory.plans.suggestions'))->assertOk()
+        ->assertSee('Toor Dal')->assertSee(route('inventory.plans.create'), false)
+        ->assertDontSee(route('admin.inventory.items.show', $low), false);   // catalogue links stay admin-only
+    $this->actingAs($emp)->get(route('inventory.plans.create', ['pick' => [$low->id]]))->assertOk()->assertSee('Toor Dal');
+    $this->actingAs($emp)->get(route('inventory.plans.index'))->assertSee(route('inventory.plans.suggestions'), false);
+});

@@ -211,6 +211,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role.ad
         Route::get('items/{item}/edit', [InventoryItemController::class, 'edit'])->name('items.edit');
         Route::put('items/{item}', [InventoryItemController::class, 'update'])->name('items.update');
         Route::patch('items/{item}/toggle-status', [InventoryItemController::class, 'toggleStatus'])->name('items.toggle-status');
+        Route::patch('items/{item}/levels', [InventoryItemController::class, 'levels'])->middleware('throttle:120,1')->name('items.levels');
         Route::patch('items/{item}/reviewed', [InventoryItemController::class, 'markReviewed'])->name('items.reviewed');
         Route::post('items/{item}/transact', [InventoryItemController::class, 'transact'])->name('items.transact');
         Route::post('items/{item}/aliases', [InventoryItemController::class, 'storeAlias'])->name('items.aliases.store');
@@ -552,6 +553,7 @@ Route::prefix('inventory')->name('inventory.')->middleware(['auth', 'verified'])
 
     // Purchase plans prepared by staff (PurchasePlanPolicy): draft → approval → buy → receive → close
     Route::get('plans', [\App\Http\Controllers\Inventory\PurchasePlanController::class, 'index'])->name('plans.index');
+    Route::get('plans/suggestions', [\App\Http\Controllers\Inventory\PurchasePlanController::class, 'suggestions'])->name('plans.suggestions');
     Route::get('plans/create', [\App\Http\Controllers\Inventory\PurchasePlanController::class, 'create'])->name('plans.create');
     Route::post('plans', [\App\Http\Controllers\Inventory\PurchasePlanController::class, 'store'])->middleware('throttle:30,1')->name('plans.store');
     Route::get('plans/{plan}', [\App\Http\Controllers\Inventory\PurchasePlanController::class, 'show'])->name('plans.show');

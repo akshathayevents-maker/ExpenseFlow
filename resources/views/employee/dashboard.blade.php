@@ -188,7 +188,7 @@ a.ed-row:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
     {{-- 6. Start something --}}
     <nav class="ed-acts" aria-label="Quick actions">
         <a class="ed-act" href="{{ route('inventory.material-requests.create') }}"><i class="bi bi-basket"></i>Request materials</a>
-        <a class="ed-act" href="{{ route('inventory.plans.create') }}"><i class="bi bi-cart-plus"></i>Purchase plan</a>
+        <a class="ed-act" href="{{ route('inventory.plans.suggestions') }}"><i class="bi bi-cart-plus"></i>Low stock → plan</a>
         <a class="ed-act" href="{{ route('employee.expense-requests.create') }}"><i class="bi bi-receipt"></i>Add expense</a>
         <a class="ed-act" href="{{ route('employee.leave.create') }}"><i class="bi bi-calendar-plus"></i>Apply leave</a>
         @if($otOn)<a class="ed-act" href="{{ route('employee.overtime.create') }}"><i class="bi bi-clock-history"></i>Request OT</a>@endif

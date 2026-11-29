@@ -13,9 +13,30 @@
 .mw-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink);font-weight:700;font-size:.86rem;text-decoration:none;white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px rgba(19,17,16,.05)}
 .mw-btn:hover{border-color:var(--ef-gold);color:var(--ef-ink)}
 .mw-btn.--main{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
-.mw-btn.--main .bi{color:#f0c97a}
+.mw-btn.--main .bi{color:var(--ef-gold-hi)}
 @media (max-width:639.98px){.mw-head>.mw-btn{width:100%}.mw-title h1{font-size:1.25rem}.mw-title p .--long{display:none}}
 
+/* banner header with the flow */
+.mw-hero{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-emerald) 35%,var(--ef-ink)));color:#fff}
+.mw-hero-t{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mw-hero-t>div{flex:1 1 220px}
+.mw-hero h1{margin:0;font-size:1.35rem;font-weight:800;color:#fff}
+.mw-hero p{margin:2px 0 0;font-size:.84rem;color:rgba(255,255,255,.72)}
+.mw-hero p b{color:#ffb4a8}
+.mw-hero-ic{flex:0 0 auto;width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;background:color-mix(in srgb,var(--ef-gold) 22%,transparent);color:var(--ef-gold-hi)}
+.mw-btn.--gold{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}
+.mw-btn.--gold:hover{color:var(--ef-ink);filter:brightness(1.06)}
+.mw-pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;counter-reset:st}
+.mw-pipe li{position:relative;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.07);font-size:.78rem;font-weight:700;color:rgba(255,255,255,.85);min-width:0}
+.mw-pipe li .bi{color:var(--ef-gold-hi)}
+.mw-pipe li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mw-pipe li+li::before{content:"";position:absolute;left:-6px;top:50%;width:6px;height:1px;background:rgba(255,255,255,.3)}
+@media (max-width:639.98px){.mw-hero{padding:14px}.mw-hero h1{font-size:1.15rem}.mw-hero-t>.mw-btn{width:100%}.mw-pipe{display:none}}
+/* per-request lifecycle: requested · approved · handed over · usage */
+.mw-life{display:inline-flex;gap:3px;align-items:center;margin-left:2px}
+.mw-life i{width:14px;height:4px;border-radius:2px;background:var(--ef-border)}
+.mw-life i.--on{background:var(--tone,var(--ef-emerald))}
+.mw-st{align-items:center}
 /* queue strip = tabs */
 .mw-q{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);overflow:hidden;box-shadow:0 1px 2px rgba(19,17,16,.04)}
 @media (min-width:900px){.mw-q{grid-template-columns:repeat(var(--n),minmax(0,1fr))}}
@@ -30,11 +51,11 @@
 .mw-qi.--zero strong{color:var(--ef-faint)}
 .mw-qi.--zero{--tint:transparent}
 .mw-qi.--on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc)}
-.mw-qi[data-k=mine]{--acc:#4f4396;--tint:rgba(107,91,181,.05)}
-.mw-qi[data-k=approve]{--acc:var(--ef-danger);--tint:rgba(192,57,43,.05)}
-.mw-qi[data-k=review]{--acc:#9a6413;--tint:rgba(216,154,61,.08)}
-.mw-qi[data-k=handover]{--acc:#2c5784;--tint:rgba(59,110,165,.06)}
-.mw-qi[data-k=out]{--acc:var(--ef-emerald);--tint:rgba(30,122,60,.05)}
+.mw-qi[data-k=mine]{--acc:var(--ef-teal);--tint:color-mix(in srgb,var(--ef-teal) 5%,transparent)}
+.mw-qi[data-k=approve]{--acc:var(--ef-danger);--tint:color-mix(in srgb,var(--ef-danger) 5%,transparent)}
+.mw-qi[data-k=review]{--acc:color-mix(in srgb,var(--ef-amber) 70%,#000);--tint:color-mix(in srgb,var(--ef-amber) 7%,transparent)}
+.mw-qi[data-k=handover]{--acc:var(--ef-info);--tint:color-mix(in srgb,var(--ef-info) 6%,transparent)}
+.mw-qi[data-k=out]{--acc:var(--ef-emerald);--tint:color-mix(in srgb,var(--ef-emerald) 5%,transparent)}
 .mw-qi[data-k=all]{--acc:var(--ef-ink);--tint:transparent}
 @media (max-width:639.98px){
   .mw-q{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
@@ -47,7 +68,8 @@
 
 /* body */
 .mw-body{display:grid;gap:14px}
-@media (min-width:1700px){.mw-body{grid-template-columns:minmax(0,1fr) 320px;align-items:start}}
+@media (min-width:1600px){.mw-body{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.mw-rail{position:sticky;top:76px}}
+@media (min-width:900px) and (max-width:1599.98px){.mw-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .mw-panel{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);box-shadow:0 1px 2px rgba(19,17,16,.04);min-width:0;overflow:hidden;border-top:3px solid var(--acc,var(--ef-gold))}
 
 /* toolbar */
@@ -74,17 +96,17 @@
 .mw-row{border-top:1px solid var(--ef-border);border-left:3px solid var(--tone,transparent)}
 .mw-row:first-child{border-top:0}
 .mw-row:hover{background:var(--ef-bg-subtle)}
-.mw-row[data-tone=warn]{--tone:#d89a3d}
-.mw-row[data-tone=info]{--tone:#3b6ea5}
+.mw-row[data-tone=warn]{--tone:var(--ef-amber)}
+.mw-row[data-tone=info]{--tone:var(--ef-info)}
 .mw-row[data-tone=ok]{--tone:var(--ef-emerald)}
 .mw-row[data-tone=bad]{--tone:var(--ef-danger)}
 /* rows that need the viewer: tinted, edge = urgency, reason line across the row */
-.mw-row.--attn{border-left-width:5px;background:color-mix(in srgb,var(--tone) 7%,var(--ef-surface))}
-.mw-row.--attn:hover{background:color-mix(in srgb,var(--tone) 11%,var(--ef-surface))}
+.mw-row.--attn{border-left-width:4px;background:color-mix(in srgb,var(--tone) 3%,var(--ef-surface))}
+.mw-row.--attn:hover{background:color-mix(in srgb,var(--tone) 6%,var(--ef-surface))}
 .mw-row[data-attn=warn]{--tone:var(--ef-amber)}
 .mw-row[data-attn=bad]{--tone:var(--ef-danger)}
 .mw-row[data-attn=info]{--tone:var(--ef-info)}
-.mw-attn{grid-column:1/-1;order:20;display:flex;align-items:center;gap:7px;min-width:0;margin:2px 0 0 46px;padding:6px 10px;border-radius:9px;background:color-mix(in srgb,var(--tone) 14%,transparent);font-size:.82rem;color:var(--ef-ink)}
+.mw-attn{grid-column:1/-1;order:20;display:flex;align-items:center;gap:7px;min-width:0;margin:2px 0 0 46px;padding:4px 10px;border-radius:8px;background:color-mix(in srgb,var(--tone) 9%,transparent);font-size:.8rem;color:var(--ef-ink)}
 .mw-attn .bi{color:color-mix(in srgb,var(--tone) 80%,#000);flex:0 0 auto}
 .mw-attn b{flex:0 0 auto;color:color-mix(in srgb,var(--tone) 70%,#000);font-weight:800}
 .mw-attn span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -96,9 +118,9 @@
 .mw-intro b{color:var(--ef-ink)}
 .mw-what{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none;color:var(--ef-ink)}
 .mw-ico{flex:0 0 auto;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1rem}
-.mw-ico[data-src=meal]{background:rgba(216,154,61,.15);color:#9a6413}
-.mw-ico[data-src=hall]{background:rgba(59,110,165,.12);color:#2c5784}
-.mw-ico[data-src=other]{background:rgba(107,91,181,.1);color:#4f4396}
+.mw-ico[data-src=meal]{background:color-mix(in srgb,var(--ef-gold) 15%,transparent);color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.mw-ico[data-src=hall]{background:color-mix(in srgb,var(--ef-info) 12%,transparent);color:color-mix(in srgb,var(--ef-info) 80%,#000)}
+.mw-ico[data-src=other]{background:color-mix(in srgb,var(--ef-teal) 12%,transparent);color:color-mix(in srgb,var(--ef-teal) 80%,#000)}
 .mw-what-b{min-width:0}
 .mw-t{display:block;font-weight:750;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mw-what:hover .mw-t{text-decoration:underline}
@@ -106,7 +128,7 @@
 .mw-ref{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem}
 .mw-due{display:inline-flex;flex-direction:column;line-height:1.2;font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mw-due small{font-size:.7rem;color:var(--ef-muted)}
-.mw-due.--today{color:#7D5218;font-weight:750}
+.mw-due.--today{color:color-mix(in srgb,var(--ef-gold) 70%,#000);font-weight:750}
 .mw-due.--late{color:var(--ef-danger);font-weight:750}
 .mw-num{font-size:.84rem;font-variant-numeric:tabular-nums;text-align:center}
 .mw-who{font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -114,13 +136,13 @@
 .mw-st .ic-chip{font-size:.68rem}
 .mw-c-due,.mw-c-items,.mw-c-ppl,.mw-c-who{display:none}
 .mw-mmeta{grid-column:1/-1;padding-left:46px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.76rem;color:var(--ef-muted);align-items:center}
-.mw-mmeta .--today{color:#7D5218;font-weight:700}
+.mw-mmeta .--today{color:color-mix(in srgb,var(--ef-gold) 70%,#000);font-weight:700}
 .mw-mmeta .--late{color:var(--ef-danger);font-weight:700}
 .mw-act{display:flex;justify-content:flex-end}
 .mw-do{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:4px 12px;border-radius:9px;font-size:.78rem;font-weight:750;text-decoration:none;border:1px solid var(--ef-border);color:var(--ef-ink);background:var(--ef-surface);white-space:nowrap}
 .mw-do:hover{border-color:var(--ef-gold);color:var(--ef-ink)}
 .mw-do.--primary{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
-.mw-do.--primary .bi{color:#f0c97a}
+.mw-do.--primary .bi{color:var(--ef-gold-hi)}
 .mw-do.--ghost{border-color:transparent;color:var(--ef-muted)}
 @media (max-width:1199.98px){.mw-what{grid-column:1/-1}.mw-st{grid-column:1;padding-left:46px;min-width:0}.mw-act{grid-column:2;justify-content:flex-end}.mw-act .mw-do.--ghost{padding:4px 8px}}
 @media (min-width:1200px){
@@ -140,7 +162,7 @@
 
 /* rail */
 .mw-rail{display:flex;flex-direction:column;gap:14px;min-width:0}
-@media (min-width:640px) and (max-width:1699.98px){.mw-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+
 .mw-card-h{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--ef-border);background:var(--tint)}
 .mw-card-h h2{margin:0;font-size:.92rem;font-weight:800;color:var(--ef-ink);display:flex;align-items:center;gap:8px}
 .mw-card-h h2 .bi{color:var(--acc)}
@@ -151,9 +173,9 @@
 .mw-when{flex:0 0 auto;width:48px;text-align:center;border-radius:9px;padding:4px 0;background:var(--ef-bg-subtle);line-height:1.15}
 .mw-when b{display:block;font-size:.74rem;font-weight:800}
 .mw-when span{font-size:.66rem;color:var(--ef-muted)}
-.mw-when.--today{background:rgba(216,154,61,.18)}
-.mw-when.--today b{color:#7D5218}
-.mw-when.--late{background:rgba(192,57,43,.1)}
+.mw-when.--today{background:color-mix(in srgb,var(--ef-gold) 18%,transparent)}
+.mw-when.--today b{color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.mw-when.--late{background:color-mix(in srgb,var(--ef-danger) 10%,transparent)}
 .mw-when.--late b{color:var(--ef-danger)}
 .mw-flow{list-style:none;margin:0;padding:0;font-size:.8rem;color:var(--ef-muted);display:grid;gap:7px}
 .mw-flow li{display:flex;gap:8px;align-items:flex-start}
@@ -181,7 +203,7 @@
         'out' => 'No materials are out with the kitchen right now.',
         'all' => 'No material requests yet.',
     ][$tab] ?? 'Nothing here.';
-    $panelAcc = ['mine' => '#6b5bb5', 'approve' => 'var(--ef-danger)', 'review' => '#d89a3d', 'handover' => '#3b6ea5', 'out' => 'var(--ef-emerald)', 'all' => 'var(--ef-ink)'][$tab] ?? 'var(--ef-gold)';
+    $panelAcc = ['mine' => 'var(--ef-teal)', 'approve' => 'var(--ef-danger)', 'review' => 'var(--ef-amber)', 'handover' => 'var(--ef-info)', 'out' => 'var(--ef-emerald)', 'all' => 'var(--ef-ink)'][$tab] ?? 'var(--ef-gold)';
     $srcIcon = fn ($r) => match ($r->source) { 'meal' => 'bi-egg-fried', 'hall' => 'bi-building', default => 'bi-basket' };
     $tabUrl = fn ($k) => route('inventory.material-requests.index', array_merge(array_diff_key($filters, ['status' => 1]), ['tab' => $k]));
     $filterCount = count(array_diff_key($filters, ['q' => 1]));
@@ -197,12 +219,21 @@
 @endphp
 
 <div class="mw">
-    <header class="mw-head">
-        <div class="mw-title">
-            <h1>Material requests</h1>
-            <p><span class="--long">Kitchen asks → admin approves → store hands over → kitchen records usage &amp; returns.</span>@if($overdue) <b><i class="bi bi-exclamation-circle"></i> {{ $overdue }} past their needed date</b>@endif</p>
+    <header class="mw-hero">
+        <div class="mw-hero-t">
+            <span class="mw-hero-ic"><i class="bi bi-basket2"></i></span>
+            <div style="min-width:0">
+                <h1>Material requests</h1>
+                <p>@if($overdue)<b><i class="bi bi-exclamation-circle"></i> {{ $overdue }} past their needed date</b>@else Everything the kitchen takes from the store, from request to usage.@endif</p>
+            </div>
+            <a href="{{ route('inventory.material-requests.create') }}" class="mw-btn --gold"><i class="bi bi-plus-lg"></i> Request materials</a>
         </div>
-        <a href="{{ route('inventory.material-requests.create') }}" class="mw-btn --main"><i class="bi bi-plus-lg"></i> Request materials</a>
+        <ol class="mw-pipe" aria-label="How a request flows">
+            <li><i class="bi bi-pencil-square"></i><span>Kitchen requests</span></li>
+            <li><i class="bi bi-check2-square"></i><span>Admin approves</span></li>
+            <li><i class="bi bi-box-arrow-up"></i><span>Store hands over</span></li>
+            <li><i class="bi bi-clipboard-check"></i><span>Usage &amp; returns</span></li>
+        </ol>
     </header>
 
     {{-- Queues (role-based tabs) --}}
@@ -311,6 +342,8 @@
                     <div class="mw-st">
                         @include('inventory._status', ['label' => $r->statusLabel(), 'tone' => $tone])
                         @if($r->reconciliation_status === 'pending_review')<span class="ic-chip ic-chip--warn"><i class="bi bi-clipboard-data"></i> Usage review</span>@endif
+                        @php $stage = ['draft' => 0, 'submitted' => 1, 'approved' => 2, 'issued' => 3, 'reconciled' => 4][$r->status] ?? null; @endphp
+                        @if($stage !== null)<span class="mw-life" title="Requested → Approved → Handed over → Usage recorded" aria-hidden="true">@for($k = 1; $k <= 4; $k++)<i class="{{ $k <= $stage ? '--on' : '' }}"></i>@endfor</span>@endif
                     </div>
                     <div class="mw-act">
                         @php $show = route('inventory.material-requests.show', $r); @endphp
@@ -346,7 +379,7 @@
 
         <aside class="mw-rail" aria-label="Request insights">
             @if($isStoreSide)
-                <section class="mw-panel" style="--acc:#3b6ea5;--tint:rgba(59,110,165,.07)">
+                <section class="mw-panel" style="--acc:var(--ef-info);--tint:color-mix(in srgb,var(--ef-info) 6%,transparent)">
                     <div class="mw-card-h"><h2><i class="bi bi-calendar-event"></i> Coming up</h2></div>
                     <div class="mw-card-b">
                         @forelse($upcoming as $r)
@@ -362,17 +395,6 @@
                     </div>
                 </section>
             @endif
-            <section class="mw-panel mw-flowcard" style="--acc:#8a827a;--tint:rgba(100,82,42,.05)">
-                <div class="mw-card-h"><h2><i class="bi bi-diagram-3"></i> How a request flows</h2></div>
-                <div class="mw-card-b">
-                    <ol class="mw-flow">
-                        <li><b>1</b><span>Kitchen requests items — menu &amp; recipes can pre-fill them.</span></li>
-                        <li><b>2</b><span>Admin approves; stock is reserved and handed over.</span></li>
-                        <li><b>3</b><span>Requester records used, wasted and returned — returns go back to stock.</span></li>
-                        <li><b>4</b><span>Unusual usage is flagged for admin review.</span></li>
-                    </ol>
-                </div>
-            </section>
         </aside>
     </div>
 </div>

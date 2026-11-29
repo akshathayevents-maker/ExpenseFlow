@@ -55,3 +55,25 @@ it('forms offer adding a new item from the picker', function () {
     $this->actingAs(icUser())->get(route('inventory.material-requests.create'))->assertOk()
         ->assertSee('allowCreate: true', false)->assertSee('inventory\/items\/quick', false);
 });
+
+it('lets an admin set reorder levels inline from the catalogue (JSON), with validation and audit', function () {
+    $admin = icUser('admin');
+    $item = icItem('Rice', 'kg', 4);
+
+    $this->actingAs($admin)->patchJson(route('admin.inventory.items.levels', $item), ['minimum_stock' => 10, 'maximum_stock' => 50])
+        ->assertOk()->assertJson(['ok' => true, 'minimum_stock' => 10, 'maximum_stock' => 50]);
+    expect((float) $item->fresh()->minimum_stock)->toBe(10.0);
+    $this->actingAs($admin)->patchJson(route('admin.inventory.items.levels', $item), ['minimum_stock' => 10, 'maximum_stock' => 5])->assertStatus(422);
+    $this->actingAs(icUser())->patchJson(route('admin.inventory.items.levels', $item), ['minimum_stock' => 1])->assertForbidden();
+    $this->actingAs($admin)->get(route('admin.inventory.items.index', ['stock_status' => 'low', 'sort' => 'stock']))->assertOk()->assertSee('Rice');
+});
+
+it('shows and edits an item on one page (edit URL opens the Details tab)', function () {
+    $admin = icUser('admin');
+    $item = icItem('Rice', 'kg', 4);
+
+    $this->actingAs($admin)->get(route('admin.inventory.items.edit', $item))->assertRedirect(route('admin.inventory.items.show', $item).'#details');
+    $this->actingAs($admin)->get(route('admin.inventory.items.show', $item))->assertOk()
+        ->assertSee('Stock history')->assertSee('Save changes')->assertSee('Count or correct the stock')
+        ->assertSee(route('admin.inventory.items.update', $item), false)->assertSee('No minimum set');
+});

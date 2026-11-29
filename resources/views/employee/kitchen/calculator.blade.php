@@ -6,20 +6,21 @@
    Mobile-first, high-contrast, one-hand operation
    ════════════════════════════════════════════════════════════ */
 :root {
-    --kc-green:      #0F7B5F;
-    --kc-green-hi:   #0d6b51;
-    --kc-green-glow: rgba(15,123,95,.28);
-    --kc-amber:      #d97706;
-    --kc-surface:    #fff;
-    --kc-page:       #f5f2ee;
-    --kc-border:     #e4dfd8;
-    --kc-ink:        #1a1410;
-    --kc-muted:      #7c7067;
-    --kc-faint:      #b0a89e;
-    --kc-danger:     #b91c1c;
-    --kc-radius-lg:  20px;
-    --kc-radius:     14px;
-    --kc-radius-sm:  10px;
+    /* mapped onto the application tokens (--ef-*) so the calculator matches every other page */
+    --kc-green:      var(--ef-emerald);
+    --kc-green-hi:   var(--ef-emerald-dk);
+    --kc-green-glow: color-mix(in srgb, var(--ef-gold) 18%, transparent);
+    --kc-amber:      var(--ef-amber);
+    --kc-surface:    var(--ef-surface);
+    --kc-page:       var(--ef-bg-subtle);
+    --kc-border:     var(--ef-border);
+    --kc-ink:        var(--ef-ink);
+    --kc-muted:      var(--ef-muted);
+    --kc-faint:      var(--ef-faint);
+    --kc-danger:     var(--ef-danger);
+    --kc-radius-lg:  14px;
+    --kc-radius:     12px;
+    --kc-radius-sm:  9px;
 }
 
 /* ── Page shell ────────────────────────────────────────────── */
@@ -43,11 +44,12 @@
     transition: color .12s;
     -webkit-tap-highlight-color: transparent;
 }
-.kc-back:hover { color: var(--kc-green); }
+.kc-back { color: var(--ef-gold); font-weight: 700; padding: 0; margin-bottom: 6px; }
+.kc-back:hover { color: var(--ef-ink); }
 
 /* ── Page header ────────────────────────────────────────────── */
 .kc-page-title {
-    font-size: 1.6rem;
+    font-size: 1.45rem;
     font-weight: 800;
     color: var(--kc-ink);
     line-height: 1.15;
@@ -57,15 +59,18 @@
 .kc-page-sub {
     font-size: .84rem;
     color: var(--kc-muted);
-    margin-bottom: 20px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ef-border);
 }
 
 /* ── Input card ────────────────────────────────────────────── */
 .kc-card {
     background: var(--kc-surface);
-    border: 1.5px solid var(--kc-border);
+    border: 1px solid var(--kc-border);
     border-radius: var(--kc-radius-lg);
-    padding: 22px 20px;
+    box-shadow: var(--ef-shadow);
+    padding: 16px 18px;
     margin-bottom: 14px;
 }
 .kc-card-title {
@@ -79,7 +84,7 @@
     align-items: center;
     gap: 7px;
 }
-.kc-card-title i { font-size: .9rem; color: var(--kc-green); }
+.kc-card-title i { font-size: .9rem; color: var(--ef-gold); }
 
 /* ── Recipe selector ───────────────────────────────────────── */
 .kc-recipe-select {
@@ -87,7 +92,7 @@
     font-size: 1.1rem;
     font-weight: 600;
     color: var(--kc-ink);
-    background: #faf8f5;
+    background: var(--ef-bg-subtle);
     border: 2px solid var(--kc-border);
     border-radius: var(--kc-radius);
     padding: 16px 44px 16px 16px;
@@ -131,7 +136,7 @@
     font-size: 1.05rem;
     font-weight: 600;
     color: var(--kc-ink);
-    background: #faf8f5;
+    background: var(--ef-bg-subtle);
     border: 2px solid var(--kc-border);
     border-radius: var(--kc-radius);
     padding: 16px 48px 16px 44px;
@@ -165,7 +170,7 @@
     min-height: 36px;
     -webkit-tap-highlight-color: transparent;
 }
-.kc-combo-clear:hover { background: #f0ece6; color: var(--kc-danger); }
+.kc-combo-clear:hover { background: var(--ef-bg-subtle); color: var(--kc-danger); }
 
 .kc-combo-dropdown {
     position: absolute;
@@ -206,7 +211,7 @@
     text-transform: uppercase;
     color: var(--kc-muted);
     padding: 10px 16px 4px;
-    border-top: 1px solid #f0ece6;
+    border-top: 1px solid var(--ef-bg-subtle);
     margin-top: 2px;
 }
 .kc-combo-group-lbl:first-child { border-top: none; margin-top: 0; }
@@ -227,7 +232,7 @@
 }
 .kc-combo-item:hover,
 .kc-combo-item.--focused {
-    background: #f0fdf4;
+    background: color-mix(in srgb,var(--ef-emerald) 8%,transparent);
     color: var(--kc-green);
 }
 .kc-combo-item-meta {
@@ -258,8 +263,8 @@ mark.kc-hl {
     display: none;
     margin-top: 12px;
     padding: 12px 14px;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
+    background: color-mix(in srgb,var(--ef-emerald) 8%,transparent);
+    border: 1px solid color-mix(in srgb,var(--ef-emerald) 30%,transparent);
     border-radius: var(--kc-radius-sm);
     gap: 16px;
     flex-wrap: wrap;
@@ -289,7 +294,7 @@ mark.kc-hl {
     font-size: 2rem;
     font-weight: 800;
     color: var(--kc-ink);
-    background: #faf8f5;
+    background: var(--ef-bg-subtle);
     border: 2px solid var(--kc-border);
     border-radius: var(--kc-radius);
     padding: 14px 18px;
@@ -324,7 +329,7 @@ mark.kc-hl {
     height: 31px;
     border: 1.5px solid var(--kc-border);
     border-radius: 8px;
-    background: #f5f2ee;
+    background: var(--ef-bg-subtle);
     font-size: 1.1rem;
     font-weight: 700;
     color: var(--kc-ink);
@@ -336,7 +341,7 @@ mark.kc-hl {
     -webkit-tap-highlight-color: transparent;
     user-select: none;
 }
-.kc-step-btn:active { background: #e8e3db; border-color: #ccc6bc; }
+.kc-step-btn:active { background: var(--ef-border); border-color: var(--ef-border); }
 
 /* Quick-pick presets */
 .kc-presets {
@@ -349,7 +354,7 @@ mark.kc-hl {
     padding: 10px 4px;
     border: 1.5px solid var(--kc-border);
     border-radius: var(--kc-radius-sm);
-    background: #faf8f5;
+    background: var(--ef-bg-subtle);
     font-size: .9rem;
     font-weight: 700;
     color: var(--kc-muted);
@@ -360,22 +365,22 @@ mark.kc-hl {
 }
 .kc-preset-btn:hover,
 .kc-preset-btn.--active {
-    background: var(--kc-green);
-    border-color: var(--kc-green);
+    background: var(--ef-ink);
+    border-color: var(--ef-ink);
     color: #fff;
 }
 
 /* ── Calculate button ──────────────────────────────────────── */
 .kc-calc-btn {
     width: 100%;
-    min-height: 64px;
-    font-size: 1.15rem;
+    min-height: 54px;
+    font-size: 1.02rem;
     font-weight: 800;
     letter-spacing: .03em;
     color: #fff;
-    background: var(--kc-green);
+    background: var(--ef-ink);
     border: none;
-    border-radius: var(--kc-radius-lg);
+    border-radius: 12px;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -386,10 +391,10 @@ mark.kc-hl {
     -webkit-tap-highlight-color: transparent;
     margin-bottom: 14px;
 }
-.kc-calc-btn:hover   { background: var(--kc-green-hi); }
+.kc-calc-btn:hover   { background: color-mix(in srgb,var(--ef-ink) 88%,var(--ef-gold)); }
 .kc-calc-btn:active  { transform: scale(.98); box-shadow: 0 2px 8px var(--kc-green-glow); }
-.kc-calc-btn:disabled { background: #b0c9bf; box-shadow: none; cursor: not-allowed; }
-.kc-calc-btn i { font-size: 1.2rem; }
+.kc-calc-btn:disabled { background: var(--ef-faint); box-shadow: none; cursor: not-allowed; }
+.kc-calc-btn i { font-size: 1.2rem; color: var(--ef-gold-hi); }
 
 /* ── Error banner ──────────────────────────────────────────── */
 .kc-error {
@@ -397,12 +402,12 @@ mark.kc-hl {
     align-items: flex-start;
     gap: 10px;
     padding: 14px 16px;
-    background: #fef2f2;
-    border: 1.5px solid #fecaca;
+    background: color-mix(in srgb,var(--ef-danger) 7%,transparent);
+    border: 1.5px solid color-mix(in srgb,var(--ef-danger) 30%,transparent);
     border-radius: var(--kc-radius);
     font-size: .88rem;
     font-weight: 600;
-    color: #991b1b;
+    color: var(--ef-danger);
     margin-bottom: 14px;
 }
 .kc-error.--show { display: flex; }
@@ -435,7 +440,7 @@ mark.kc-hl {
 /* Detailed/Compact toggle */
 .kc-mode-toggle {
     display: flex;
-    background: #f0ece6;
+    background: var(--ef-bg-subtle);
     border-radius: var(--kc-radius-sm);
     padding: 3px;
     gap: 2px;
@@ -469,7 +474,7 @@ mark.kc-hl {
 }
 .kc-ing-list-head {
     padding: 12px 18px;
-    background: #f7f4f0;
+    background: var(--ef-bg-subtle);
     border-bottom: 1px solid var(--kc-border);
     display: flex;
     align-items: center;
@@ -490,12 +495,12 @@ mark.kc-hl {
     align-items: baseline;
     justify-content: space-between;
     padding: 14px 18px;
-    border-bottom: 1px solid #f0ece6;
+    border-bottom: 1px solid var(--ef-bg-subtle);
     gap: 12px;
     transition: background .1s;
 }
 .kc-ing-row:last-child { border-bottom: none; }
-.kc-ing-row:active { background: #faf8f5; }
+.kc-ing-row:active { background: var(--ef-bg-subtle); }
 .kc-ing-name {
     font-size: 1rem;
     font-weight: 600;
@@ -515,8 +520,8 @@ mark.kc-hl {
     letter-spacing: .04em;
     text-transform: uppercase;
     color: var(--kc-amber);
-    background: #fef3c7;
-    border: 1px solid #fde68a;
+    background: color-mix(in srgb,var(--ef-amber) 12%,transparent);
+    border: 1px solid color-mix(in srgb,var(--ef-amber) 35%,transparent);
     padding: 1px 6px;
     border-radius: 8px;
     margin-left: 6px;
@@ -539,7 +544,7 @@ mark.kc-hl {
 /* Compact mode rows */
 .kc-ing-compact {
     padding: 11px 18px;
-    border-bottom: 1px solid #f0ece6;
+    border-bottom: 1px solid var(--ef-bg-subtle);
     font-size: .95rem;
     font-weight: 600;
     color: var(--kc-ink);
@@ -588,9 +593,9 @@ mark.kc-hl {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
     border-bottom-color: transparent;
-    background: #faf8f5;
+    background: var(--ef-bg-subtle);
 }
-.kc-sop-toggle:active { background: #f5f2ee; }
+.kc-sop-toggle:active { background: var(--ef-bg-subtle); }
 .kc-sop-chevron {
     transition: transform .2s;
     color: var(--kc-muted);
@@ -613,7 +618,7 @@ mark.kc-hl {
     display: flex;
     gap: 14px;
     padding: 18px;
-    border-bottom: 1px solid #f0ece6;
+    border-bottom: 1px solid var(--ef-bg-subtle);
 }
 .kc-sop-step:last-child { border-bottom: none; }
 .kc-sop-num {
@@ -639,7 +644,7 @@ mark.kc-hl {
 }
 .kc-sop-inst {
     font-size: .92rem;
-    color: #3d3528;
+    color: var(--ef-ink-2);
     line-height: 1.65;
     margin: 0 0 6px;
 }
@@ -661,7 +666,7 @@ mark.kc-hl {
 .kc-placeholder-icon {
     font-size: 3rem;
     margin-bottom: 12px;
-    color: #d4cfc8;
+    color: var(--ef-border);
 }
 .kc-placeholder p {
     font-size: .9rem;
@@ -847,7 +852,7 @@ window.KcCategories = @json($categories);
         <i class="bi bi-arrow-left"></i> Dashboard
     </a>
 
-    <h1 class="kc-page-title"><i class="bi bi-calculator" style="color:var(--kc-green);margin-right:8px"></i>Kitchen Calculator</h1>
+    <h1 class="kc-page-title">Kitchen calculator</h1>
     <p class="kc-page-sub">Select a recipe and enter the number of people to scale ingredients automatically.</p>
 
     {{-- ── Step 1: Recipe Selector ──────────────────────────────────────── --}}
@@ -1101,7 +1106,7 @@ window.KcCategories = @json($categories);
                 const total    = (r.prep_time_minutes || 0) + (r.cook_time_minutes || 0);
                 const metaTxt  = formatQty(r.yield_per_batch) + ' ' + escHtml(r.yield_unit)
                                + (total ? ' · ' + total + ' min' : '');
-                const selected = (r.id == comboSelectedId) ? ' style="background:#f0fdf4;color:var(--kc-green)"' : '';
+                const selected = (r.id == comboSelectedId) ? ' style="background:color-mix(in srgb,var(--ef-gold) 12%,transparent);color:var(--ef-ink)"' : '';
                 html += '<li class="kc-combo-item" role="option"'
                       + ' data-idx="' + idx + '" data-id="' + r.id + '"'
                       + ' id="kcCOpt' + idx + '"' + selected + '>'
