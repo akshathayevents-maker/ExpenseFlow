@@ -5,14 +5,20 @@ use App\Models\InventoryBillUpload;
 use App\Models\InventoryItemAlias;
 use App\Models\InventoryTransaction;
 use App\Models\MaterialRequest;
+use App\Models\MealClient;
+use App\Models\MealEntry;
 use App\Models\Purchase;
 use App\Models\Vendor;
 use App\Services\Inventory\ItemMatchingService;
 use App\Services\Inventory\MaterialRequestService;
+use App\Services\Inventory\PurchaseService;
 use App\Services\InventoryService;
+use Illuminate\Contracts\Http\Kernel;
 
 it('matches spelling variations without auto-accepting weak or wrong suggestions', function () {
-    $onion = icItem('Onion'); icItem('Onion Powder'); $oil = icItem('Cooking Oil', 'litre');
+    $onion = icItem('Onion');
+    icItem('Onion Powder');
+    $oil = icItem('Cooking Oil', 'litre');
     $m = app(ItemMatchingService::class);
 
     $typo = $m->best('Onions');                      // spelling variation
@@ -70,19 +76,23 @@ it('never lets reversals exceed the original movement', function () {
 });
 
 it('blocks deleting meal entries and hall bookings that carry material history', function () {
-    $mgr = icUser('manager'); $emp = icUser();
+    $mgr = icUser('manager');
+    $emp = icUser();
     $this->actingAs($mgr);
-    $client = \App\Models\MealClient::create(['name' => 'C', 'active' => true, 'created_by' => $mgr->id]);
-    $entry = \App\Models\MealEntry::create(['meal_client_id' => $client->id, 'entry_date' => now()->toDateString(), 'created_by' => $mgr->id]);
+    $client = MealClient::create(['name' => 'C', 'active' => true, 'created_by' => $mgr->id]);
+    $entry = MealEntry::create(['meal_client_id' => $client->id, 'entry_date' => now()->toDateString(), 'created_by' => $mgr->id]);
     $rava = icItem('Rava', 'kg', 10);
     app(MaterialRequestService::class)->save(['source' => 'meal', 'meal_entry_id' => $entry->id, 'meal_type' => 'lunch', 'department' => 'kitchen',
         'required_date' => now()->toDateString(), 'lines' => [['inventory_item_id' => $rava->id, 'quantity' => 1, 'unit' => 'kg']]], $emp);
     $this->actingAs($mgr)->delete(route('meal-register.entries.destroy', $entry))->assertSessionHas('error');
-    expect(\App\Models\MealEntry::find($entry->id))->not->toBeNull();
+    expect(MealEntry::find($entry->id))->not->toBeNull();
 });
 
 it('keeps employees away from other people\'s requests and admin-only actions', function () {
-    $a = icUser(); $b = icUser(); $store = icUser('employee', true); $admin = icUser('admin');
+    $a = icUser();
+    $b = icUser();
+    $store = icUser('employee', true);
+    $admin = icUser('admin');
     $this->actingAs($a);
     $rava = icItem('Rava', 'kg', 100);
     $svc = app(MaterialRequestService::class);
@@ -96,7 +106,7 @@ it('keeps employees away from other people\'s requests and admin-only actions', 
     // requester and storekeeper cannot approve; storekeeper cannot approve purchases
     $this->actingAs($a)->post(route('inventory.material-requests.approve', $draft))->assertForbidden();
     $this->actingAs($store)->post(route('inventory.material-requests.approve', $draft))->assertForbidden();
-    $p = app(\App\Services\Inventory\PurchaseService::class)->save(['purchase_date' => now()->toDateString(), 'supplier_name' => 'S',
+    $p = app(PurchaseService::class)->save(['purchase_date' => now()->toDateString(), 'supplier_name' => 'S',
         'lines' => [['inventory_item_id' => $rava->id, 'quantity' => 1, 'rate' => 1]]], $store, null, true);
     $this->actingAs($store)->post(route('inventory.purchases.approve', $p))->assertForbidden();
     // reports, standards, stock: management only
@@ -118,7 +128,7 @@ it('puts a CSRF token in every POST form of the new screens (Laravel disables th
         $posts = preg_match_all('/<form[^>]*method="POST"/i', $src);
         expect(substr_count($src, '@csrf'))->toBeGreaterThanOrEqual($posts, basename($f));
     }
-    $web = app(\Illuminate\Contracts\Http\Kernel::class)->getMiddlewareGroups()['web'];
+    $web = app(Kernel::class)->getMiddlewareGroups()['web'];
     expect(collect($web)->contains(fn ($m) => str_contains($m, 'PreventRequestForgery') || str_contains($m, 'VerifyCsrfToken')))->toBeTrue();
 });
 

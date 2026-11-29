@@ -247,7 +247,7 @@ it('uses the shared search in the purchase and material request selectors', func
             // the picker must be defined before the grid script uses it
             ->and(strpos($html, 'window.IcItemPicker = '))->toBeLessThan(strpos($html, 'window.IcItemPicker.attach(input'))
             ->and($html)->toContain(trim(json_encode(route('inventory.items.search')), '"'))  // as emitted by @json
-            ->and($html)->not->toContain('<datalist')
+            ->and(preg_replace('#<datalist id="mrpRecipes">.*?</datalist>#s', '', $html))->not->toContain('<datalist')   // items use the shared picker; only the dish-name (recipe) suggestions are a datalist
             ->and($html)->toContain(trim(json_encode('துவரம் பருப்பு'), '"'));      // Tamil names reach the grid catalogue
     }
     // what the grids call while typing

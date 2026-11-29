@@ -51,7 +51,10 @@ class LossControlController extends Controller
             }, $report.'-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv']);
         }
 
-        return view('inventory.reports.show', ['report' => $report, 'data' => $data, 'f' => $f, 'reports' => LossControlReportService::REPORTS] + $this->lookups());
+        // reports with a purpose-built screen; the rest use the generic table
+        $view = view()->exists('inventory.reports.'.$report) ? 'inventory.reports.'.$report : 'inventory.reports.show';
+
+        return view($view, ['report' => $report, 'data' => $data, 'f' => $f, 'reports' => LossControlReportService::REPORTS] + $this->lookups());
     }
 
     private function guard(Request $request): void

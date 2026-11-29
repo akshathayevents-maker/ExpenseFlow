@@ -67,6 +67,48 @@
 .mrd form[action$="/reconcile"].ic-card{--acc:#d89a3d;--tint:rgba(216,154,61,.09)}
 .mrd form[action$="/review"].ic-card{--acc:#6b5bb5}
 .mrd .ic-table th{background:var(--ef-bg-subtle)}
+/* next-step banner */
+.mrd-next{--c:var(--ef-info);display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:14px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--c) 35%,var(--ef-border));border-left:6px solid var(--c);background:linear-gradient(100deg,color-mix(in srgb,var(--c) 11%,var(--ef-surface)),var(--ef-surface) 70%);box-shadow:0 6px 20px color-mix(in srgb,var(--c) 14%,transparent)}
+.mrd-next[data-tone=bad]{--c:var(--ef-danger)}
+.mrd-next[data-tone=warn]{--c:var(--ef-amber)}
+.mrd-next[data-tone=ok]{--c:var(--ef-emerald);box-shadow:none}
+.mrd-next[data-tone=neutral]{--c:var(--ef-bluegray);box-shadow:none}
+.mrd-next-ico{flex:0 0 auto;width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;background:var(--c);color:#fff}
+.mrd-next-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mrd-next-what{font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ef-muted)}
+.mrd-next-stage{font-size:1.2rem;font-weight:900;line-height:1.2;color:color-mix(in srgb,var(--c) 80%,#000)}
+.mrd-next-say{font-size:.88rem;color:var(--ef-ink-2)}
+.mrd-next-items{font-weight:700;color:var(--ef-ink)}
+.mrd-next-say em{font-style:normal;font-weight:800;color:var(--ef-ink);margin-left:4px}
+.mrd-next-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:10px 20px;border-radius:12px;background:var(--c);color:#fff;font-weight:800;text-decoration:none;font-size:.95rem}
+.mrd-next-btn:hover{color:#fff;filter:brightness(1.06)}
+@media (max-width:639.98px){.mrd-next{flex-wrap:wrap}.mrd-next-ico{width:40px;height:40px;font-size:1.2rem}.mrd-next-b{flex:1 1 calc(100% - 60px)}.mrd-next-btn{width:100%;justify-content:center}}
+/* the form the banner points to */
+#act-approve:target,#act-handover:target,#act-usage:target,#act-submit:target{outline:3px solid var(--ef-gold);outline-offset:3px;border-radius:14px}
+:where(#act-approve,#act-handover,#act-usage){scroll-margin-top:80px}
+/* review reasons — an alert, not another card */
+.mrd-why{border-radius:14px;overflow:hidden;margin:0 0 14px;background:var(--ef-surface);border:2px solid var(--ef-amber);box-shadow:0 8px 26px color-mix(in srgb,var(--ef-amber) 22%,transparent)}
+.mrd-why-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--ef-amber);color:#fff}
+.mrd-why-ico{flex:0 0 auto;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.25rem;background:rgba(255,255,255,.22)}
+.mrd-why-tt{flex:1;min-width:0}
+.mrd-why-tt b{display:block;font-size:1.05rem;font-weight:800;line-height:1.2}
+.mrd-why-tt small{display:block;font-size:.8rem;font-weight:600;opacity:.92}
+.mrd-why-tag{flex:0 0 auto;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.22);font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.mrd-why-list{list-style:none;margin:0;padding:12px 16px 4px;display:flex;flex-direction:column;gap:8px}
+.mrd-why-list li{display:flex;gap:10px;align-items:flex-start;font-size:.94rem;font-weight:600;color:var(--ef-ink)}
+.mrd-why-list li .bi{flex:0 0 auto;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ef-amber) 15%,transparent);color:color-mix(in srgb,var(--ef-amber) 65%,#000)}
+.mrd-why-act{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px 14px;border-top:1px dashed color-mix(in srgb,var(--ef-amber) 40%,var(--ef-border));margin-top:8px}
+.mrd-why-act .ic-input{flex:1 1 260px;min-width:0;min-height:44px;font-size:16px}
+.mrd-why-btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 18px;border-radius:10px;border:0;background:var(--ef-ink);color:#fff;font-weight:800;cursor:pointer}
+.mrd-why-foot{margin:8px 16px 14px;font-size:.84rem;color:var(--ef-muted)}
+.mrd-why-foot b{color:var(--ef-ink)}
+.mrd-why.--done{border-color:color-mix(in srgb,var(--ef-emerald) 40%,var(--ef-border));box-shadow:none}
+.mrd-why.--done .mrd-why-bar{background:color-mix(in srgb,var(--ef-emerald) 10%,var(--ef-surface));color:var(--ef-ink)}
+.mrd-why.--done .mrd-why-ico{background:var(--ef-emerald);color:#fff}
+.mrd-why.--done .mrd-why-list li .bi{background:var(--ef-bg-subtle);color:var(--ef-muted)}
+@media (max-width:519.98px){.mrd-why-tag{display:none}.mrd-why-btn{flex:1;justify-content:center}}
+/* flagged quantities in the materials table */
+.mrd-flag{display:inline-block;padding:1px 8px;border-radius:7px;background:color-mix(in srgb,var(--ef-amber) 18%,transparent);color:color-mix(in srgb,var(--ef-amber) 60%,#000);font-weight:800;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ef-amber) 45%,transparent)}
 </style>
 @endpush
 
@@ -110,13 +152,84 @@
         <div class="mrd-chips">
             @include('inventory._status', ['label' => $mr->statusLabel(), 'tone' => \App\Models\MaterialRequest::statusTone($mr->status)])
             @if($mr->reconciliation_status === 'pending_review')
-                <span class="ic-chip ic-chip--warn"><i class="bi bi-eye"></i> Usage needs review</span>
+                <a href="#review" class="ic-chip ic-chip--warn" style="text-decoration:none"><i class="bi bi-eye"></i> Usage needs review</a>
             @endif
         </div>
     </header>
 
     @if($errors->any())
         <div class="ic-err"><ul>@foreach(collect($errors->all())->unique() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
+    @endif
+
+
+    {{-- What this request is + what happens next (changes with the stage) --}}
+    @php
+        $lineItems = $mr->items->where('line_status', '!=', 'rejected');
+        $qtyOf = fn ($l, $f) => $l->{$f} !== null ? $q($l->{$f}).' '.($l->item?->unit ?? '') : null;
+        $itemSummary = $lineItems->take(3)->map(fn ($l) => trim(($qtyOf($l, $mr->status === 'issued' || $mr->status === 'reconciled' ? 'issued_base_quantity' : ($l->approved_base_quantity !== null ? 'approved_base_quantity' : 'requested_base_quantity')) ?? '').' '.$l->item?->name))->join(', ')
+            .($lineItems->count() > 3 ? ' +'.($lineItems->count() - 3).' more' : '');
+        $what = trim(($mr->preparation_name ?: 'Materials').($mr->guest_count ? ' for '.$mr->guest_count.' people' : '').' · '.$for);
+        $due = $mr->required_date;
+        $late = $due && $due->lt(today());
+        $daysLate = $late ? $due->diffInDays(today()) : 0;
+        $next = match (true) {
+            $mr->status === 'draft' => ['tone' => 'neutral', 'icon' => 'bi-pencil-square', 'stage' => 'Draft — not sent yet', 'say' => 'Nothing happens until it is sent for approval.', 'who' => $mr->requester?->name, 'btn' => auth()->user()->can('submit', $mr) ? ['Send for approval', '#act-submit'] : null],
+            $mr->status === 'submitted' => ['tone' => 'warn', 'icon' => 'bi-hourglass-split', 'stage' => 'Waiting for approval', 'say' => 'An admin approves or adjusts the quantities before the store hands anything over.', 'who' => 'Admin', 'btn' => auth()->user()->can('approve', $mr) ? ['Review & approve', '#act-approve'] : null],
+            $mr->status === 'approved' => ['tone' => 'info', 'icon' => 'bi-box-arrow-up', 'stage' => 'Approved — waiting to be handed over', 'say' => 'The store gives these materials to the kitchen.', 'who' => 'Storekeeper', 'btn' => auth()->user()->can('handover', $mr) ? ['Hand over', '#act-handover'] : null],
+            $mr->status === 'issued' => ['tone' => $late ? 'bad' : 'info', 'icon' => 'bi-journal-check', 'stage' => $late ? 'Usage not recorded · '.$daysLate.' '.\Illuminate\Support\Str::plural('day', $daysLate).' overdue' : 'With the kitchen — record usage after cooking',
+                'say' => 'Tell the store how much was used, wasted or returned. Returns go back into stock; the request then closes.', 'who' => $mr->requester?->name ?? 'Kitchen', 'btn' => auth()->user()->can('reconcile', $mr) ? ['Record usage', '#act-usage'] : null],
+            $mr->status === 'reconciled' && $mr->reconciliation_status === 'pending_review' => null,   // the review alert below says it all
+            $mr->status === 'reconciled' => ['tone' => 'ok', 'icon' => 'bi-check2-circle', 'stage' => 'Done — usage recorded', 'say' => 'Nothing more to do.', 'who' => null, 'btn' => null],
+            $mr->status === 'rejected' => ['tone' => 'neutral', 'icon' => 'bi-x-circle', 'stage' => 'Rejected', 'say' => $mr->rejection_reason ?? 'Not approved.', 'who' => null, 'btn' => null],
+            default => ['tone' => 'neutral', 'icon' => 'bi-slash-circle', 'stage' => ucfirst($mr->status), 'say' => '', 'who' => null, 'btn' => null],
+        };
+    @endphp
+    @if($next)
+        <section class="mrd-next" data-tone="{{ $next['tone'] }}" data-next>
+            <span class="mrd-next-ico"><i class="bi {{ $next['icon'] }}"></i></span>
+            <div class="mrd-next-b">
+                <small class="mrd-next-what">{{ $what }}</small>
+                <b class="mrd-next-stage">{{ $next['stage'] }}</b>
+                <span class="mrd-next-say">@if($itemSummary)<span class="mrd-next-items">{{ $itemSummary }}</span> · @endif{{ $next['say'] }}@if($next['who'] && ! $next['btn']) <em>Waiting on: {{ $next['who'] }}</em>@endif</span>
+            </div>
+            @if($next['btn'])<a class="mrd-next-btn" href="{{ $next['btn'][1] }}">{{ $next['btn'][0] }} <i class="bi bi-arrow-down"></i></a>@endif
+        </section>
+    @endif
+
+    {{-- Why this usage was flagged (same rules as when usage was recorded) --}}
+    @if($mr->reconciliation_status === 'pending_review' || $mr->reviewed_at)
+        @php $why = app(\App\Services\Inventory\MaterialRequestService::class)->reviewReasons($mr); @endphp
+        @if($why)
+            @php $whyItems = collect($why)->pluck('item')->unique()->values(); @endphp
+            <section class="mrd-why {{ $mr->reviewed_at ? '--done' : '' }}" data-review-reasons role="{{ $mr->reviewed_at ? 'note' : 'alert' }}" id="review">
+                <div class="mrd-why-bar">
+                    <span class="mrd-why-ico"><i class="bi {{ $mr->reviewed_at ? 'bi-check2-circle' : 'bi-exclamation-triangle-fill' }}"></i></span>
+                    <div class="mrd-why-tt">
+                        <b>{{ $mr->reviewed_at ? 'Reviewed — was flagged because' : 'Why this needs review' }}</b>
+                        <small>{{ count($why) }} {{ \Illuminate\Support\Str::plural('finding', count($why)) }} · {{ $whyItems->join(', ') }}</small>
+                    </div>
+                    @if(! $mr->reviewed_at)<span class="mrd-why-tag">Loss check</span>@endif
+                </div>
+                <ul class="mrd-why-list">
+                    @foreach($why as $w)
+                        <li data-kind="{{ $w['kind'] }}"><i class="bi {{ ['wastage' => 'bi-trash3', 'unexplained' => 'bi-question-diamond', 'over_standard' => 'bi-graph-up-arrow'][$w['kind']] ?? 'bi-dot' }}"></i><span>{{ $w['text'] }}</span></li>
+                    @endforeach
+                </ul>
+                @if($mr->reviewed_at)
+                    <p class="mrd-why-foot">Reviewed by <b>{{ $mr->reviewer?->name }}</b> on {{ $mr->reviewed_at->format('d M Y') }}@if($mr->review_remarks): “{{ $mr->review_remarks }}”@endif</p>
+                @else
+                    @can('review', $mr)
+                        <form method="POST" data-ic-form action="{{ route('inventory.material-requests.review', $mr) }}" class="mrd-why-act">
+                            @csrf
+                            <input class="ic-input" name="remarks" required minlength="3" maxlength="500" placeholder="Your finding — e.g. checked with cook, extra was cooked for staff" aria-label="Review finding">
+                            <button class="mrd-why-btn" type="submit"><i class="bi bi-check2-circle"></i> Mark reviewed</button>
+                        </form>
+                    @else
+                        <p class="mrd-why-foot">An admin will check this and sign off. Stock is not changed — this is a loss check.</p>
+                    @endcan
+                @endif
+            </section>
+        @endif
     @endif
 
     {{-- Progress --}}
@@ -294,7 +407,7 @@
 
     {{-- ── Admin approval ───────────────────────────────────────── --}}
     @can('approve', $mr)
-        <form method="POST" data-ic-form action="{{ route('inventory.material-requests.approve', $mr) }}" class="ic-card">
+        <form method="POST" data-ic-form id="act-approve" action="{{ route('inventory.material-requests.approve', $mr) }}" class="ic-card">
             @csrf
             <h2>Approve materials</h2>
             @if(collect($expected)->isNotEmpty() && $mr->items->contains(fn ($i) => isset($expected[$i->inventory_item_id]) && $i->requested_base_quantity > $expected[$i->inventory_item_id]['qty'] * 1.15))
@@ -374,8 +487,8 @@
                         @if($colReturn)<td data-l="Returned" class="r">{{ $i->returned_base_quantity > 0 ? $q($i->returned_base_quantity) . ' ' . $unit : '—' }}</td>@endif
                         @if($colUsage)
                         <td data-l="Used" class="r">{{ $i->consumed_base_quantity !== null ? $q($i->consumed_base_quantity) : '—' }}</td>
-                        <td data-l="Wasted" class="r" style="{{ $i->wasted_base_quantity > 0 ? 'color:#9B2C2C;font-weight:700' : '' }}">{{ $i->wasted_base_quantity !== null ? $q($i->wasted_base_quantity) : '—' }}</td>
-                        <td data-l="Unexplained" class="r" style="{{ $i->unexplained_base_quantity > 0 ? 'color:#9B2C2C;font-weight:700' : '' }}">{{ $i->unexplained_base_quantity !== null ? $q($i->unexplained_base_quantity) : '—' }}</td>
+                        <td data-l="Wasted" class="r">@if($i->wasted_base_quantity > 0)<span class="{{ $mr->reconciliation_status === 'pending_review' ? 'mrd-flag' : '' }}" style="{{ $mr->reconciliation_status === 'pending_review' ? '' : 'color:var(--ef-danger);font-weight:700' }}">{{ $q($i->wasted_base_quantity) }}</span>@else{{ $i->wasted_base_quantity !== null ? $q($i->wasted_base_quantity) : '—' }}@endif</td>
+                        <td data-l="Unexplained" class="r">@if($i->unexplained_base_quantity > 0)<span class="{{ $mr->reconciliation_status === 'pending_review' ? 'mrd-flag' : '' }}" style="{{ $mr->reconciliation_status === 'pending_review' ? '' : 'color:var(--ef-danger);font-weight:700' }}">{{ $q($i->unexplained_base_quantity) }}</span>@else{{ $i->unexplained_base_quantity !== null ? $q($i->unexplained_base_quantity) : '—' }}@endif</td>
                         @endif
                     </tr>
                 @endforeach
@@ -386,7 +499,7 @@
 
     {{-- ── Storekeeper handover ──────────────────────────────────── --}}
     @can('handover', $mr)
-        <form method="POST" data-ic-form action="{{ route('inventory.material-requests.handover', $mr) }}" class="ic-card">
+        <form method="POST" data-ic-form id="act-handover" action="{{ route('inventory.material-requests.handover', $mr) }}" class="ic-card">
             @csrf
             <h2>Hand over to kitchen</h2>
             <p class="ic-note">Stock was already deducted at approval. If you give less than approved, change the number — the difference goes back into stock automatically.</p>
@@ -440,7 +553,7 @@
 
     {{-- ── Usage reconciliation ─────────────────────────────────── --}}
     @can('reconcile', $mr)
-        <form method="POST" data-ic-form action="{{ route('inventory.material-requests.reconcile', $mr) }}" class="ic-card">
+        <form method="POST" data-ic-form id="act-usage" action="{{ route('inventory.material-requests.reconcile', $mr) }}" class="ic-card">
             @csrf
             <h2>Record actual usage</h2>
             <p class="ic-note">Enter what was <b>wasted</b> — it is taken off "used" automatically. Anything still left over should be returned to the store first (above).</p>
@@ -521,17 +634,6 @@
         @endpush
     @endcan
 
-    @can('review', $mr)
-        <form method="POST" data-ic-form action="{{ route('inventory.material-requests.review', $mr) }}" class="ic-card" style="display:flex;gap:10px;flex-wrap:wrap">
-            @csrf
-            <strong style="width:100%">Review high wastage / unexplained difference</strong>
-            <input class="ic-input" name="remarks" required minlength="3" maxlength="500" placeholder="Your finding (e.g. checked with cook, burnt batch)" style="flex:1;min-width:220px">
-            <button class="ic-btn ic-btn--gold" type="submit">Mark reviewed</button>
-        </form>
-    @endcan
-    @if($mr->review_remarks)
-        <div class="ic-card ic-note">Reviewed by {{ $mr->reviewer?->name }} {{ $mr->reviewed_at?->format('d M') }}: {{ $mr->review_remarks }}</div>
-    @endif
 
     {{-- ── Other actions ─────────────────────────────────────────── --}}
     <div class="ic-card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">
@@ -539,7 +641,7 @@
             <a class="ic-btn" href="{{ route('inventory.material-requests.edit', $mr) }}"><i class="bi bi-pencil"></i> Edit</a>
         @endcan
         @can('submit', $mr)
-            <form method="POST" data-ic-form action="{{ route('inventory.material-requests.submit', $mr) }}">@csrf
+            <form method="POST" data-ic-form id="act-submit" action="{{ route('inventory.material-requests.submit', $mr) }}">@csrf
                 <button class="ic-btn ic-btn--gold" type="submit"><i class="bi bi-send"></i> Send for approval</button></form>
         @endcan
         @can('revise', $mr)

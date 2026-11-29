@@ -8,13 +8,19 @@ use App\Models\EmployeeAttendanceRegularization;
 use App\Models\EmployeeAttendanceSegment;
 use App\Models\EmployeeOvertime;
 use App\Models\ExpenseRequest;
+use App\Models\HallBooking;
 use App\Models\LeaveRequest;
+use App\Models\MaterialRequest;
+use App\Models\MealEntry;
+use App\Models\Purchase;
+use App\Models\PurchasePlan;
 use App\Models\User;
 use App\Services\AdvanceEligibilityService;
 use App\Services\EmployeeAttendanceService;
 use App\Services\LeaveBalanceService;
 use App\Services\WalletService;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -28,34 +34,34 @@ class DashboardController extends Controller
 
     public function index(): View
     {
-        $user   = auth()->user();
+        $user = auth()->user();
         $userId = $user->id;
-        $today  = $this->attendanceService->today();
+        $today = $this->attendanceService->today();
 
         $wallet = $this->walletService->getOrCreate($user);
 
         // ── Today's attendance state (reused, never re-derived) ──
-        $dayState          = $this->attendanceService->getAttendanceDayState($user, $today);
+        $dayState = $this->attendanceService->getAttendanceDayState($user, $today);
         $todayIsNonWorking = $this->attendanceService->isTodayNonWorking();
-        $todayCategory     = $this->attendanceService->todayCategory();
+        $todayCategory = $this->attendanceService->todayCategory();
         $markableOtherHalf = $this->attendanceService->markableOtherHalfToday($user);
-        $todayCard         = $this->resolveTodayCardState($dayState['attendance'] ?? null, $markableOtherHalf, $todayIsNonWorking, $user, $today);
+        $todayCard = $this->resolveTodayCardState($dayState['attendance'] ?? null, $markableOtherHalf, $todayIsNonWorking, $user, $today);
 
         $stats = [
-            'my_requests'            => ExpenseRequest::where('requested_by', $userId)->count(),
-            'pending_requests'       => ExpenseRequest::where('requested_by', $userId)->pending()->count(),
-            'approved_requests'      => ExpenseRequest::where('requested_by', $userId)->approved()->count(),
-            'approved_amount'        => ExpenseRequest::where('requested_by', $userId)->approved()->sum('amount'),
-            'rejected_requests'      => ExpenseRequest::where('requested_by', $userId)->rejected()->count(),
-            'monthly_expense'        => ExpenseRequest::where('requested_by', $userId)
+            'my_requests' => ExpenseRequest::where('requested_by', $userId)->count(),
+            'pending_requests' => ExpenseRequest::where('requested_by', $userId)->pending()->count(),
+            'approved_requests' => ExpenseRequest::where('requested_by', $userId)->approved()->count(),
+            'approved_amount' => ExpenseRequest::where('requested_by', $userId)->approved()->sum('amount'),
+            'rejected_requests' => ExpenseRequest::where('requested_by', $userId)->rejected()->count(),
+            'monthly_expense' => ExpenseRequest::where('requested_by', $userId)
                 ->whereMonth('created_at', now()->month)
                 ->whereYear('created_at', now()->year)
                 ->sum('amount'),
-            'reimbursement_pending'  => ExpenseRequest::where('requested_by', $userId)
+            'reimbursement_pending' => ExpenseRequest::where('requested_by', $userId)
                 ->reimbursementPending()->sum('amount'),
-            'wallet_balance'         => $wallet->balance,
-            'wallet_low'             => $wallet->isLow(),
-            'wallet_negative'        => $wallet->isNegative(),
+            'wallet_balance' => $wallet->balance,
+            'wallet_low' => $wallet->isLow(),
+            'wallet_negative' => $wallet->isNegative(),
         ];
 
         // ── Leave balances (reused service) ──
@@ -78,7 +84,7 @@ class DashboardController extends Controller
             ->groupBy('status')
             ->pluck('c', 'status');
         $leaveCounts = [
-            'pending'  => (int) ($leaveStatusCounts['pending'] ?? 0),
+            'pending' => (int) ($leaveStatusCounts['pending'] ?? 0),
             'approved' => (int) ($leaveStatusCounts['approved'] ?? 0),
             'rejected' => (int) ($leaveStatusCounts['rejected'] ?? 0),
         ];
@@ -129,7 +135,67 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        // ── My work: things only this employee can move forward (prioritised, max a handful) ──
+        $todo = [];
+        $isStore = $user->isStorekeeper();
+        $toReceive = Purchase::whereIn('status', ['approved', 'partially_received'])
+            ->when(! $isStore, fn ($q) => $q->where(fn ($w) => $w->where('created_by', $userId)
+                ->orWhereIn('purchase_plan_id', PurchasePlan::where('created_by', $userId)->select('id'))))
+            ->orderBy('purchase_date')->get(['id', 'vendor_id', 'supplier_name', 'purchase_date']);
+        if ($toReceive->isNotEmpty()) {
+            $first = $toReceive->first();
+            $todo[] = ['i' => 'bi-box-arrow-in-down', 'tone' => 'info', 'n' => $toReceive->count(),
+                't' => $toReceive->count() === 1 ? 'Receive goods from '.$first->supplierLabel() : 'Receive goods — '.$toReceive->count().' purchases waiting',
+                's' => 'When the goods arrive: check quantity, enter bill rates, attach the bill.',
+                'url' => $toReceive->count() === 1 ? route('inventory.purchases.receive-form', $first) : route('inventory.purchases.index'), 'btn' => 'Receive'];
+        }
+        $usage = MaterialRequest::where('requested_by', $userId)->where('status', 'issued')->count();
+        if ($usage) {
+            $todo[] = ['i' => 'bi-clipboard-check', 'tone' => 'warn', 'n' => $usage, 't' => 'Record usage for '.$usage.' '.Str::plural('material request', $usage),
+                's' => 'Enter what was used, wasted and returned after cooking.', 'url' => route('inventory.material-requests.index'), 'btn' => 'Record'];
+        }
+        $sentBack = PurchasePlan::where('created_by', $userId)->where('status', 'rejected')->latest('rejected_at')->first();
+        if ($sentBack) {
+            $todo[] = ['i' => 'bi-arrow-return-left', 'tone' => 'bad', 't' => 'Purchase plan sent back: '.$sentBack->title,
+                's' => Str::limit((string) $sentBack->rejection_reason, 90), 'url' => route('inventory.plans.show', $sentBack), 'btn' => 'Fix'];
+        }
+        $toBuy = PurchasePlan::where('created_by', $userId)->where('status', 'approved')->latest('approved_at')->first();
+        if ($toBuy) {
+            $todo[] = ['i' => 'bi-cart-check', 'tone' => 'ok', 't' => 'Approved — buy: '.$toBuy->title,
+                's' => 'Choose the shop, create the purchase and send the list.', 'url' => route('inventory.plans.show', $toBuy).'#act-buy', 'btn' => 'Buy'];
+        }
+        $drafts = MaterialRequest::where('requested_by', $userId)->where('status', 'draft')->count()
+            + PurchasePlan::where('created_by', $userId)->where('status', 'draft')->count();
+        if ($drafts) {
+            $todo[] = ['i' => 'bi-pencil', 'tone' => 'muted', 'n' => $drafts, 't' => $drafts.' '.Str::plural('draft', $drafts).' not sent yet',
+                's' => 'Material requests or purchase plans you started.', 'url' => route('inventory.material-requests.index'), 'btn' => 'Open'];
+        }
+
+        // ── Today in the kitchen (hall orders with food + daily meal register) ──
+        $todayStr = $today->toDateString();
+        $kitchen = HallBooking::whereDate('booking_date', $todayStr)->where('status', '!=', 'cancelled')
+            ->whereIn('booking_type', ['hall_food', 'food_only'])->orderBy('start_time')->take(4)
+            ->get(['id', 'customer_name', 'event_type', 'start_time', 'number_of_people'])
+            ->map(fn ($b) => ['t' => $b->customer_name, 's' => trim(($b->event_type ? ucfirst(str_replace('_', ' ', $b->event_type)).' · ' : '').($b->start_time ? Carbon::parse($b->start_time)->format('g:i A') : '')), 'n' => (int) $b->number_of_people, 'k' => 'Hall'])
+            ->concat(MealEntry::with(['client:id,name', 'items'])->whereDate('entry_date', $todayStr)->get()
+                ->map(function ($e) {
+                    $counts = $e->items->mapWithKeys(fn ($i) => [$i->meal_type => (int) ($i->planned_count ?? $i->actual_count)])->filter();
+
+                    return ['t' => $e->client?->name, 's' => $counts->map(fn ($c, $m) => ucfirst(str_replace('_', ' ', $m)).' '.$c)->join(' · '), 'n' => (int) $counts->max(), 'k' => 'Meals'];
+                })->filter(fn ($x) => $x['n'] > 0))
+            ->take(5)->values();
+
+        // ── Waiting for someone else's decision (one list) ──
+        $waiting = collect()
+            ->concat($pendingLeave->map(fn ($r) => ['t' => ($r->leaveType->name ?? 'Leave'), 's' => $r->start_date?->format('d M').($r->end_date && ! $r->end_date->equalTo($r->start_date) ? ' – '.$r->end_date->format('d M') : ''), 'url' => route('employee.leave.show', $r)]))
+            ->concat($pendingOvertime->map(fn ($r) => ['t' => 'Overtime', 's' => $r->ot_date?->format('d M').' · '.rtrim(rtrim(number_format((float) $r->hours, 2), '0'), '.').'h', 'url' => route('employee.overtime.show', $r)]))
+            ->concat($pendingRegularizations->map(fn ($r) => ['t' => 'Attendance correction', 's' => $r->attendance_date?->format('d M'), 'url' => route('employee.attendance-regularizations.show', $r)]))
+            ->concat(PurchasePlan::where('created_by', $userId)->where('status', 'submitted')->latest()->take(3)->get()->map(fn ($p) => ['t' => 'Purchase plan', 's' => $p->title, 'url' => route('inventory.plans.show', $p)]))
+            ->concat(MaterialRequest::where('requested_by', $userId)->where('status', 'submitted')->latest()->take(3)->get()->map(fn ($m) => ['t' => 'Material request', 's' => $m->reference(), 'url' => route('inventory.material-requests.show', $m)]))
+            ->concat(ExpenseRequest::where('requested_by', $userId)->pending()->latest()->take(3)->get()->map(fn ($e) => ['t' => 'Expense ₹'.number_format((float) $e->amount, 0), 's' => Str::limit((string) $e->title, 40), 'url' => route('employee.expense-requests.show', $e)]));
+
         return view('employee.dashboard', compact(
+            'todo', 'kitchen', 'waiting',
             'stats',
             'recentRequests',
             'dayState',
@@ -171,33 +237,33 @@ class DashboardController extends Controller
         Carbon $today,
     ): array {
         $halfDayFamily = ['half_day', 'half_day_leave', 'half_day_lop'];
-        $periodLabel   = fn (string $period) => $period === 'first_half' ? 'First Half' : 'Second Half';
+        $periodLabel = fn (string $period) => $period === 'first_half' ? 'First Half' : 'Second Half';
 
         // State 1 — nothing marked at all.
         if ($attendance === null) {
             return [
-                'headline'   => 'Attendance',
-                'lines'      => ['Not marked'],
+                'headline' => 'Attendance',
+                'lines' => ['Not marked'],
                 'completion' => null,
-                'action'     => $todayIsNonWorking ? null : ['label' => 'Mark Attendance'],
+                'action' => $todayIsNonWorking ? null : ['label' => 'Mark Attendance'],
             ];
         }
 
         // State 4 — a plain full-day present mark.
         if ($attendance->status === 'present') {
             return [
-                'headline'   => 'Attendance',
-                'lines'      => ['✓ Full Day'],
+                'headline' => 'Attendance',
+                'lines' => ['✓ Full Day'],
                 'completion' => null,
-                'action'     => null,
+                'action' => null,
             ];
         }
 
         if (in_array($attendance->status, $halfDayFamily, true) && $attendance->half_day_period !== null) {
-            $period      = $attendance->half_day_period;
+            $period = $attendance->half_day_period;
             $otherPeriod = $period === 'first_half' ? 'second_half' : 'first_half';
-            $ownIsLeave  = in_array($attendance->status, ['half_day_leave', 'half_day_lop'], true);
-            $ownLabel    = $ownIsLeave
+            $ownIsLeave = in_array($attendance->status, ['half_day_leave', 'half_day_lop'], true);
+            $ownLabel = $ownIsLeave
                 ? ($attendance->leaveRequest?->leaveType?->name ?? ($attendance->status === 'half_day_lop' ? 'Loss of Pay' : 'Leave'))
                 : 'Attendance';
 
@@ -213,46 +279,46 @@ class DashboardController extends Controller
                     // unmarked. Only ever offer the action when the service
                     // itself says the other half is still markable.
                     return [
-                        'headline'   => 'Attendance & Leave',
-                        'lines'      => ["✓ {$periodLabel($period)} · {$ownLabel}"],
+                        'headline' => 'Attendance & Leave',
+                        'lines' => ["✓ {$periodLabel($period)} · {$ownLabel}"],
                         'completion' => null,
-                        'action'     => $markableOtherHalf ? ['label' => 'Mark '.$periodLabel($otherPeriod)] : null,
+                        'action' => $markableOtherHalf ? ['label' => 'Mark '.$periodLabel($otherPeriod)] : null,
                     ];
                 }
 
                 // States 2/3 — one half marked present, other half free.
                 return [
-                    'headline'   => 'Attendance',
-                    'lines'      => ["✓ {$periodLabel($period)} marked"],
+                    'headline' => 'Attendance',
+                    'lines' => ["✓ {$periodLabel($period)} marked"],
                     'completion' => null,
-                    'action'     => $markableOtherHalf ? ['label' => 'Mark '.$periodLabel($otherPeriod)] : null,
+                    'action' => $markableOtherHalf ? ['label' => 'Mark '.$periodLabel($otherPeriod)] : null,
                 ];
             }
 
             $otherIsLeave = in_array($segment->status, ['leave', 'lop'], true);
-            $otherLabel   = $otherIsLeave
+            $otherLabel = $otherIsLeave
                 ? ($segment->leaveRequest?->leaveType?->name ?? ($segment->status === 'lop' ? 'Loss of Pay' : 'Leave'))
                 : 'Attendance';
 
             if ($ownIsLeave || $otherIsLeave) {
                 // States 5/6 — one half attendance, one half leave.
                 return [
-                    'headline'   => 'Attendance & Leave',
-                    'lines'      => [
+                    'headline' => 'Attendance & Leave',
+                    'lines' => [
                         "✓ {$periodLabel($period)} · {$ownLabel}",
                         "✓ {$periodLabel($otherPeriod)} · {$otherLabel}",
                     ],
                     'completion' => 'Day completed',
-                    'action'     => null,
+                    'action' => null,
                 ];
             }
 
             // Both halves independently marked present -> a completed full day.
             return [
-                'headline'   => 'Attendance',
-                'lines'      => ['✓ Full Day'],
+                'headline' => 'Attendance',
+                'lines' => ['✓ Full Day'],
                 'completion' => null,
-                'action'     => null,
+                'action' => null,
             ];
         }
 
@@ -261,10 +327,10 @@ class DashboardController extends Controller
         $label = $attendance->leaveRequest?->leaveType?->name ?? ucfirst(str_replace('_', ' ', $attendance->status));
 
         return [
-            'headline'   => 'Attendance',
-            'lines'      => ["✓ {$label}"],
+            'headline' => 'Attendance',
+            'lines' => ["✓ {$label}"],
             'completion' => null,
-            'action'     => null,
+            'action' => null,
         ];
     }
 }

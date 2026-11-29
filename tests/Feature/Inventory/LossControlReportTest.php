@@ -78,3 +78,12 @@ it('highlights unusual prices, heavy requesters, unlinked issues, frequent adjus
     $item = collect($svc->run('movements', $f + ['item_id' => $s['rice']->id])['rows']);
     expect($item->count())->toBe(4 + 3 + 3);   // receipts + issues + corrections
 });
+
+it('shows the movements report as a day-grouped ledger with value summary', function () {
+    $s = lcScenario();
+    $this->actingAs($s['admin'])->get(route('inventory.reports.show', 'movements'))
+        ->assertOk()
+        ->assertSee('Stock movements')->assertSee('Net stock value')->assertSee('Most moved items')
+        ->assertSee('Rice')->assertSee('mv-day', false)->assertSee('₹13,500', false);   // received: 50 kg × (60+61+59+90)
+    $this->actingAs($s['admin'])->get(route('inventory.reports.show', ['movements', 'format' => 'csv']))->assertOk();
+});

@@ -10,10 +10,13 @@ use App\Models\InventoryItem;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\Vendor;
+use App\Services\HtmlPdfRenderer;
+use App\Services\Inventory\BillMatchService;
 use App\Services\Inventory\GoodsReceiptService;
 use App\Services\Inventory\ItemMatchingService;
 use App\Services\Inventory\PurchaseService;
 use App\Services\Inventory\UnitConversionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -148,6 +151,25 @@ class PurchaseController extends Controller
         return view('inventory.purchases.show', compact('purchase'));
     }
 
+    /** Order list PDF to send to the shop (Tamil-capable). Our expected rates are left out unless ?rates=1. */
+    public function orderPdf(Request $request, Purchase $purchase, HtmlPdfRenderer $pdf): Response
+    {
+        $this->authorize('view', $purchase);
+        $request->validate(['rates' => ['nullable', 'boolean'], 'download' => ['nullable', 'boolean']]);
+        $purchase->load(['items.item', 'vendor', 'creator']);
+        $font = storage_path('fonts/NotoSansTamil-Regular.ttf');
+        $html = view('inventory.purchases.order-pdf', [
+            'purchase' => $purchase, 'withRates' => $request->boolean('rates'),
+            'fontPath' => file_exists($font) ? $font : null,
+        ])->render();
+        $name = 'Order-'.$purchase->reference().'.pdf';
+
+        return response($pdf->render($html), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($request->boolean('download') ? 'attachment' : 'inline').'; filename="'.$name.'"',
+        ]);
+    }
+
     public function edit(Purchase $purchase): View
     {
         $this->authorize('update', $purchase);
@@ -211,6 +233,15 @@ class PurchaseController extends Controller
         return view('inventory.purchases.receive', ['purchase' => $purchase, 'token' => (string) Str::uuid()]);
     }
 
+    /** Scan the supplier bill and suggest received qty / rate per line (nothing saved). */
+    public function scanBill(Request $request, Purchase $purchase, BillMatchService $match): JsonResponse
+    {
+        $this->authorize('receive', $purchase);
+        $request->validate(['bill_file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:10240']]);
+
+        return response()->json($match->scan($purchase, $request->file('bill_file')));
+    }
+
     public function receive(Request $request, Purchase $purchase): RedirectResponse
     {
         $this->authorize('receive', $purchase);
@@ -231,7 +262,7 @@ class PurchaseController extends Controller
             'lines.*.remarks' => ['nullable', 'string', 'max:300'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'client_token' => ['nullable', 'uuid'],
-            'bill_file' => [$request->filled('mode') && ! $purchase->bill && ! $purchase->receipts()->whereNotNull('bill_path')->exists() ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:10240'],
+            'bill_file' => [! $purchase->bill && ! $purchase->receipts()->whereNotNull('bill_path')->exists() ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:10240'],
             'bill_number' => ['nullable', 'string', 'max:100'],
             'bill_amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ]);
@@ -293,13 +324,13 @@ class PurchaseController extends Controller
      * unless "more_coming" is ticked; a changed rate is recorded as the billed rate.
      */
     /** Admin: undo a goods receipt (stock reversed, purchase reopened for receiving). */
-    public function undoReceipt(Request $request, Purchase $purchase, \App\Models\GoodsReceipt $receipt): RedirectResponse
+    public function undoReceipt(Request $request, Purchase $purchase, GoodsReceipt $receipt): RedirectResponse
     {
         abort_unless($request->user()->isAdmin() && $receipt->purchase_id === $purchase->id, 403);
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
         try {
-            app(\App\Services\Inventory\GoodsReceiptService::class)->undo($receipt, $request->user(), $data['reason']);
-        } catch (\RuntimeException $e) {
+            app(GoodsReceiptService::class)->undo($receipt, $request->user(), $data['reason']);
+        } catch (RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -309,9 +340,9 @@ class PurchaseController extends Controller
     /** Admin / storekeeper: enter prices for lines received at ₹0. */
     public function prices(Request $request, Purchase $purchase): RedirectResponse
     {
-        abort_unless($request->user()->isAdmin() || $request->user()->isStorekeeper(), 403);
+        $this->authorize('price', $purchase);
         $data = $request->validate(['rates' => ['required', 'array'], 'rates.*' => ['nullable', 'numeric', 'min:0', 'max:10000000']]);
-        app(\App\Services\Inventory\GoodsReceiptService::class)->priceUnpricedLines($purchase, $data['rates'], $request->user());
+        app(GoodsReceiptService::class)->priceUnpricedLines($purchase, $data['rates'], $request->user());
 
         return redirect()->route('inventory.purchases.show', $purchase)->with('success', 'Prices saved — purchase total updated.');
     }

@@ -47,24 +47,53 @@ a.sd-kpi:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
 .sd-found-main span{font-size:.8rem;color:var(--ef-muted)}
 .sd-found-acts{display:flex;gap:6px;flex-wrap:wrap}
 
-/* inbox */
-.sd-inbox{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);overflow:hidden;box-shadow:0 1px 2px rgba(19,17,16,.04)}
-.sd-inbox-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--ef-border);background:var(--ef-bg-subtle);font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ef-muted)}
-.sd-inbox-h b{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ef-danger);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.68rem;letter-spacing:0}
-.sd-inbox-g{display:grid}
-@media (min-width:900px){.sd-inbox-g{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}}
-.sd-task{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:62px;color:var(--ef-ink);text-decoration:none;border-top:1px solid var(--ef-border)}
-@media (min-width:900px){.sd-task{border-right:1px solid var(--ef-border)}}
-.sd-task:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
-.sd-task-n{flex:0 0 auto;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.05rem;font-weight:800;font-variant-numeric:tabular-nums;background:var(--ef-bg-subtle)}
-.sd-task[data-tone=bad] .sd-task-n{background:rgba(192,57,43,.1);color:var(--ef-danger)}
-.sd-task[data-tone=warn] .sd-task-n{background:rgba(216,154,61,.16);color:#9a6413}
-.sd-task[data-tone=info] .sd-task-n{background:rgba(59,110,165,.12);color:#2c5784}
-.sd-task-b{flex:1;min-width:0}
-.sd-task-t{display:block;font-weight:750;font-size:.9rem;line-height:1.25}
-.sd-task-s{display:block;font-size:.76rem;color:var(--ef-muted);line-height:1.3}
-.sd-task-go{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:3px 10px;border-radius:8px;border:1px solid var(--ef-border);font-size:.76rem;font-weight:750;white-space:nowrap}
-.sd-task:hover .sd-task-go{border-color:var(--ef-gold)}
+/* needs attention */
+.na{border:1px solid color-mix(in srgb,var(--ef-danger) 28%,var(--ef-border));border-radius:16px;background:var(--ef-surface);overflow:hidden;box-shadow:0 6px 24px color-mix(in srgb,var(--ef-danger) 8%,transparent)}
+.na-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 16px;background:linear-gradient(90deg,color-mix(in srgb,var(--ef-danger) 9%,transparent),transparent 70%);border-bottom:1px solid var(--ef-border)}
+.na-h h2{margin:0;font-size:1.02rem;font-weight:800;color:var(--ef-ink)}
+.na-pulse{width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--ef-danger);color:#fff;box-shadow:0 0 0 0 color-mix(in srgb,var(--ef-danger) 45%,transparent);animation:naPulse 2s ease-out infinite}
+@keyframes naPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ef-danger) 45%,transparent)}70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.na-pulse{animation:none}}
+.na-sum{margin-left:auto;font-size:.82rem;color:var(--ef-muted)}
+.na-sum b{color:var(--ef-danger)}
+.na-body{display:grid;gap:12px;padding:14px}
+@media (min-width:900px){.na-body{grid-template-columns:minmax(260px,340px) minmax(0,1fr)}.na-body.--solo{grid-template-columns:1fr}
+  .na-body.--solo .na-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto auto;column-gap:20px;align-items:center}
+  .na-body.--solo .na-hero-n{grid-column:1;grid-row:1/4;margin:0;font-size:3rem;min-width:56px;text-align:center}
+  .na-body.--solo .na-hero-top{grid-column:2;grid-row:1}
+  .na-body.--solo .na-hero-t{grid-column:2;grid-row:2}
+  .na-body.--solo .na-hero-s{grid-column:2;grid-row:3}
+  .na-body.--solo .na-hero-go{grid-column:3;grid-row:1/4;margin:0;align-self:center}}
+.na-hero{--c:var(--ef-danger);display:flex;flex-direction:column;gap:2px;padding:16px 18px;border-radius:14px;text-decoration:none;color:var(--ef-ink);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 12%,var(--ef-surface)),var(--ef-surface) 75%);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);border-left:5px solid var(--c);transition:transform .15s var(--ef-ease),box-shadow .15s var(--ef-ease)}
+.na-hero:hover{color:var(--ef-ink);transform:translateY(-1px);box-shadow:0 10px 26px color-mix(in srgb,var(--c) 18%,transparent)}
+.na-hero[data-tone=warn]{--c:var(--ef-amber)}
+.na-hero[data-tone=info]{--c:var(--ef-info)}
+.na-hero-top{display:flex;align-items:center;gap:8px;font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:color-mix(in srgb,var(--c) 80%,#000)}
+.na-hero-top .bi{font-size:1rem}
+.na-hero-n{font-size:2.6rem;font-weight:900;line-height:1.05;color:var(--c);font-variant-numeric:tabular-nums;margin-top:6px}
+.na-hero-t{font-size:1.08rem;font-weight:800}
+.na-hero-s{font-size:.84rem;color:var(--ef-muted)}
+.na-hero-go{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:12px;min-height:42px;padding:8px 16px;border-radius:10px;background:var(--c);color:#fff;font-weight:800;font-size:.9rem}
+.na-list{display:flex;flex-direction:column;border:1px solid var(--ef-border);border-radius:14px;overflow:hidden;min-width:0;align-self:start}
+.na-list-h{padding:8px 14px;font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ef-muted);background:var(--ef-bg-subtle);border-bottom:1px solid var(--ef-border)}
+.na-row{--c:var(--ef-danger);display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:56px;text-decoration:none;color:var(--ef-ink);border-top:1px solid var(--ef-border);border-left:3px solid var(--c)}
+.na-row:first-of-type{border-top:0}
+.na-row:hover{background:color-mix(in srgb,var(--c) 6%,transparent);color:var(--ef-ink)}
+.na-row[data-tone=warn]{--c:var(--ef-amber)}
+.na-row[data-tone=info]{--c:var(--ef-info)}
+.na-row-i{flex:0 0 auto;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--c) 12%,transparent);color:color-mix(in srgb,var(--c) 85%,#000)}
+.na-row-b{flex:1;min-width:0}
+.na-row-b b{display:block;font-size:.9rem;font-weight:750}
+.na-row-b small{display:block;font-size:.75rem;color:var(--ef-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.na-row-n{flex:0 0 auto;min-width:30px;height:28px;padding:0 8px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:.9rem;background:var(--c);color:#fff}
+.na-row-go{flex:0 0 auto;font-size:.78rem;font-weight:800;color:color-mix(in srgb,var(--c) 85%,#000);white-space:nowrap}
+@media (max-width:479.98px){.na-row-go{display:none}.na-hero-n{font-size:2.2rem}.na-sum{margin-left:0;width:100%}}
+.na-later{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-top:1px dashed var(--ef-border);background:var(--ef-bg-subtle)}
+.na-later-h{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ef-muted);display:inline-flex;align-items:center;gap:5px;margin-right:4px}
+.na-pill{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink-2);font-size:.8rem;font-weight:700;text-decoration:none}
+.na-pill:hover{border-color:var(--ef-gold);color:var(--ef-ink)}
+.na-pill .bi{color:var(--ef-muted)}
+.na-pill b{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ef-ink);color:#fff;font-size:.7rem;display:inline-flex;align-items:center;justify-content:center}
 .sd-clear{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-muted);font-size:.9rem}
 .sd-clear .bi{font-size:1.4rem;color:var(--ef-emerald)}
 
@@ -158,11 +187,9 @@ a.sd-row:hover .sd-req-t{text-decoration:underline}
 .sd-link:hover{border-color:var(--ef-gold);color:var(--ef-ink)}
 
 /* section colour coding: each panel has an accent (top edge, tinted header, icon) */
-.sd-card,.sd-inbox{--acc:var(--ef-gold);--acc-bg:rgba(200,144,42,.07);border-top:3px solid var(--acc)}
-.sd-card-h,.sd-inbox-h{background:var(--acc-bg)}
-.sd-card-h h2 .bi,.sd-inbox-h>.bi{color:var(--acc)}
-.sd-inbox{--acc:var(--ef-danger);--acc-bg:rgba(192,57,43,.06)}
-.sd-inbox-h{color:#8f2d22}
+.sd-card{--acc:var(--ef-gold);--acc-bg:rgba(200,144,42,.07);border-top:3px solid var(--acc)}
+.sd-card-h{background:var(--acc-bg)}
+.sd-card-h h2 .bi{color:var(--acc)}
 .sd-card[data-acc=req]{--acc:#3b6ea5;--acc-bg:rgba(59,110,165,.07)}
 .sd-card[data-acc=low]{--acc:#d89a3d;--acc-bg:rgba(216,154,61,.09)}
 .sd-card[data-acc=mv]{--acc:var(--ef-emerald);--acc-bg:rgba(30,122,60,.06)}
@@ -194,22 +221,26 @@ a.sd-kpi[data-tone=val]:hover{background:#2a2622;color:#fff}
     // Actionable inbox — highest priority first; zero rows never shown.
     $todo = [];
     if ($admin) {
-        $todo[] = ['n' => $admin['plans'] ?? 0, 'tone' => 'bad', 't' => 'Purchase plans to approve', 's' => 'Staff shopping lists waiting for your OK', 'go' => 'Review', 'href' => route('inventory.plans.index', ['tab' => 'approve'])];
-        $todo[] = ['n' => $admin['materials'], 'tone' => 'bad', 't' => 'Material requests to approve', 's' => 'Kitchen is waiting — approve or adjust quantities', 'go' => 'Review', 'href' => route('inventory.material-requests.index', ['tab' => 'approve'])];
-        $todo[] = ['n' => $admin['alerts'], 'tone' => 'bad', 't' => 'Items at or below minimum', 's' => ($snapshot['outTracked'] ? $snapshot['outTracked'].' out of stock · ' : '').'reorder before the next event', 'go' => 'Plan purchase', 'href' => route('admin.purchase-plans.create')];
-        $todo[] = ['n' => $admin['review'], 'tone' => 'bad', 't' => 'Unusual usage to check', 's' => 'Wastage or unexplained loss reported', 'go' => 'Check', 'href' => route('inventory.material-requests.index', ['tab' => 'review'])];
-        $todo[] = ['n' => $admin['purchases'], 'tone' => 'warn', 't' => 'Purchases to approve', 's' => 'Submitted purchases need your OK', 'go' => 'Approve', 'href' => route('inventory.purchases.index', ['status' => 'submitted'])];
+        $todo[] = ['n' => $admin['plans'] ?? 0, 'tone' => 'bad', 'tier' => 'now', 'i' => 'bi-cart3', 'who' => 'Staff are waiting', 't' => 'Purchase plans to approve', 's' => 'Staff shopping lists waiting for your OK', 'go' => 'Review', 'href' => route('inventory.plans.index', ['tab' => 'approve'])];
+        $todo[] = ['n' => $admin['materials'], 'tone' => 'bad', 'tier' => 'now', 'i' => 'bi-clipboard-check', 'who' => 'Kitchen is waiting', 't' => 'Material requests to approve', 's' => 'Approve or adjust quantities', 'go' => 'Review', 'href' => route('inventory.material-requests.index', ['tab' => 'approve'])];
+        $todo[] = ['n' => $admin['alerts'], 'tone' => 'bad', 'tier' => 'now', 'i' => 'bi-exclamation-triangle', 'who' => 'Stock is running out', 't' => 'Items at or below minimum', 's' => ($snapshot['outTracked'] ? $snapshot['outTracked'].' out of stock · ' : '').'reorder before the next event', 'go' => 'Plan purchase', 'href' => route('admin.purchase-plans.create')];
+        $todo[] = ['n' => $admin['review'], 'tone' => 'bad', 'tier' => 'later', 'i' => 'bi-search', 'who' => 'Possible loss', 't' => 'Unusual usage to check', 's' => 'Wastage or unexplained loss reported', 'go' => 'Check', 'href' => route('inventory.material-requests.index', ['tab' => 'review'])];
+        $todo[] = ['n' => $admin['purchases'], 'tone' => 'warn', 'tier' => 'now', 'i' => 'bi-bag-check', 'who' => 'Buyer is waiting', 't' => 'Purchases to approve', 's' => 'Submitted purchases need your OK', 'go' => 'Approve', 'href' => route('inventory.purchases.index', ['status' => 'submitted'])];
     }
     if ($store) {
-        $todo[] = ['n' => $store['handover'], 'tone' => 'warn', 't' => 'Materials to hand over', 's' => 'Approved, not yet collected by kitchen', 'go' => 'Hand over', 'href' => route('inventory.material-requests.index', ['tab' => 'handover'])];
-        $todo[] = ['n' => $store['receive'], 'tone' => 'info', 't' => 'Deliveries to receive', 's' => 'Approved purchases not fully received', 'go' => 'Receive', 'href' => route('inventory.purchases.index', ['status' => 'approved'])];
-        $todo[] = ['n' => $store['out'], 'tone' => '', 't' => 'Materials out with kitchen', 's' => 'Record returns when they come back', 'go' => 'Open', 'href' => route('inventory.material-requests.index', ['tab' => 'out'])];
+        $todo[] = ['n' => $store['handover'], 'tone' => 'warn', 'tier' => 'now', 'i' => 'bi-box-arrow-up', 'who' => 'Kitchen is waiting', 't' => 'Materials to hand over', 's' => 'Approved, not yet collected by kitchen', 'go' => 'Hand over', 'href' => route('inventory.material-requests.index', ['tab' => 'handover'])];
+        $todo[] = ['n' => $store['receive'], 'tone' => 'info', 'tier' => 'now', 'i' => 'bi-truck', 'who' => 'Goods at the gate', 't' => 'Deliveries to receive', 's' => 'Approved purchases not fully received', 'go' => 'Receive', 'href' => route('inventory.purchases.index', ['status' => 'approved'])];
+        $todo[] = ['n' => $store['out'], 'tone' => '', 'tier' => 'later', 'i' => 'bi-arrow-left-right', 'who' => '', 't' => 'Materials out with kitchen', 's' => 'Record returns when they come back', 'go' => 'Open', 'href' => route('inventory.material-requests.index', ['tab' => 'out'])];
     }
     if ($admin) {
-        $todo[] = ['n' => $admin['unreconciled'], 'tone' => 'warn', 't' => 'Usage not recorded', 's' => 'Past events without a usage report', 'go' => 'See', 'href' => route('inventory.reports.show', 'reconciliation')];
+        $todo[] = ['n' => $admin['unreconciled'], 'tone' => 'warn', 'tier' => 'later', 'i' => 'bi-journal-x', 'who' => '', 't' => 'Usage not recorded', 's' => 'Past events without a usage report', 'go' => 'See', 'href' => route('inventory.reports.show', 'reconciliation')];
     }
-    $todo[] = ['n' => $kitchen['usage'], 'tone' => 'info', 't' => 'Record your usage', 's' => 'Your issued materials — report used / returned', 'go' => 'Record', 'href' => route('inventory.material-requests.index', ['tab' => 'mine'])];
+    $todo[] = ['n' => $kitchen['usage'], 'tone' => 'info', 'tier' => 'later', 'i' => 'bi-pencil-square', 'who' => '', 't' => 'Record your usage', 's' => 'Your issued materials — report used / returned', 'go' => 'Record', 'href' => route('inventory.material-requests.index', ['tab' => 'mine'])];
     $todo = array_values(array_filter($todo, fn ($t) => $t['n'] > 0));
+    $todoNow = array_values(array_filter($todo, fn ($t) => $t['tier'] === 'now'));
+    $todoLater = array_values(array_filter($todo, fn ($t) => $t['tier'] !== 'now'));
+    $hero = $todoNow[0] ?? array_shift($todoLater);
+    $todoNowRest = array_slice($todoNow, 1);
 
     $when = function ($r) {
         $d = $r->required_date;
@@ -275,19 +306,44 @@ a.sd-kpi[data-tone=val]:hover{background:#2a2622;color:#fff}
         <div class="sd-found" id="icFindResult" aria-live="polite"></div>
     </div>
 
-    {{-- Needs attention --}}
+    {{-- Needs attention: one hero task (most urgent), the rest of "Do now" beside it, follow-ups as a quiet strip --}}
     @if($todo)
-        <section class="sd-inbox" aria-labelledby="sdTodo">
-            <div class="sd-inbox-h" id="sdTodo"><i class="bi bi-lightning-charge"></i> Needs attention <b>{{ count($todo) }}</b></div>
-            <div class="sd-inbox-g" data-inbox>
-                @foreach($todo as $t)
-                    <a class="sd-task" href="{{ $t['href'] }}" data-tone="{{ $t['tone'] }}">
-                        <span class="sd-task-n">{{ $t['n'] }}</span>
-                        <span class="sd-task-b"><span class="sd-task-t">{{ $t['t'] }}</span><span class="sd-task-s">{{ $t['s'] }}</span></span>
-                        <span class="sd-task-go">{{ $t['go'] }} <i class="bi bi-arrow-right"></i></span>
-                    </a>
-                @endforeach
+        <section class="na" aria-labelledby="sdTodo" data-inbox>
+            <header class="na-h">
+                <span class="na-pulse" aria-hidden="true"><i class="bi bi-lightning-charge-fill"></i></span>
+                <h2 id="sdTodo">Needs your attention</h2>
+                <span class="na-sum">{{ count($todo) }} {{ Str::plural('thing', count($todo)) }}@if(count($todoNow)) · <b>{{ count($todoNow) }} {{ count($todoNow) === 1 ? 'is' : 'are' }} blocking others</b>@endif</span>
+            </header>
+            <div class="na-body {{ $todoNowRest ? '' : '--solo' }}">
+                <a class="na-hero" href="{{ $hero['href'] }}" data-tone="{{ $hero['tone'] ?: 'info' }}" data-tier="{{ $hero['tier'] }}">
+                    <span class="na-hero-top"><i class="bi {{ $hero['i'] }}"></i>@if($hero['who'])<span>{{ $hero['who'] }}</span>@else<span>{{ $hero['tier'] === 'now' ? 'Do now' : 'Next up' }}</span>@endif</span>
+                    <span class="na-hero-n">{{ $hero['n'] }}</span>
+                    <span class="na-hero-t">{{ $hero['t'] }}</span>
+                    <span class="na-hero-s">{{ $hero['s'] }}</span>
+                    <span class="na-hero-go">{{ $hero['go'] }} <i class="bi bi-arrow-right"></i></span>
+                </a>
+                @if($todoNowRest)
+                    <div class="na-list" aria-label="Also waiting on you">
+                        <div class="na-list-h">Also do now</div>
+                        @foreach($todoNowRest as $t)
+                            <a class="na-row" href="{{ $t['href'] }}" data-tone="{{ $t['tone'] ?: 'info' }}">
+                                <i class="bi {{ $t['i'] }} na-row-i"></i>
+                                <span class="na-row-b"><b>{{ $t['t'] }}</b><small>{{ $t['who'] ? $t['who'].' · ' : '' }}{{ $t['s'] }}</small></span>
+                                <span class="na-row-n">{{ $t['n'] }}</span>
+                                <span class="na-row-go">{{ $t['go'] }} <i class="bi bi-chevron-right"></i></span>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
             </div>
+            @if($todoLater)
+                <div class="na-later">
+                    <span class="na-later-h"><i class="bi bi-clock-history"></i> Follow up</span>
+                    @foreach($todoLater as $t)
+                        <a class="na-pill" href="{{ $t['href'] }}" title="{{ $t['s'] }}"><i class="bi {{ $t['i'] }}"></i> {{ $t['t'] }} <b>{{ $t['n'] }}</b></a>
+                    @endforeach
+                </div>
+            @endif
         </section>
     @else
         <div class="sd-clear"><i class="bi bi-check-circle-fill"></i><span><b style="color:var(--ef-ink)">All clear.</b> Nothing is waiting on you right now.@if($kitchen['waiting']) {{ $kitchen['waiting'] }} of your requests await approval. @endif</span></div>

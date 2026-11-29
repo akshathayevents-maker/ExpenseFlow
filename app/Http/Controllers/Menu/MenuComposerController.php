@@ -331,69 +331,7 @@ class MenuComposerController extends Controller
      */
     private function renderPdfViaChrome(string $html): string
     {
-        $chrome = $this->chromeBin();
-
-        if ($chrome) {
-            return $this->renderWithChrome($chrome, $html);
-        }
-
-        Log::warning('[MenuPDF] Chrome not found — falling back to dompdf (Tamil shaping unavailable)');
-        return $this->renderWithDompdf($html);
-    }
-
-    private function chromeBin(): ?string
-    {
-        foreach (['/usr/bin/google-chrome', '/usr/bin/chromium-browser', '/usr/bin/chromium', '/usr/local/bin/google-chrome'] as $bin) {
-            if (is_executable($bin)) {
-                return $bin;
-            }
-        }
-        return null;
-    }
-
-    private function renderWithChrome(string $chrome, string $html): string
-    {
-        $htmlFile = tempnam(sys_get_temp_dir(), 'menupdf_') . '.html';
-        $pdfFile  = sys_get_temp_dir() . '/' . basename($htmlFile, '.html') . '.pdf';
-
-        try {
-            file_put_contents($htmlFile, $html);
-
-            $cmd = implode(' ', [
-                escapeshellcmd($chrome),
-                '--headless',
-                '--disable-gpu',
-                '--no-sandbox',
-                '--disable-dev-shm-usage',
-                '--disable-extensions',
-                '--run-all-compositor-stages-before-draw',
-                '--print-to-pdf-no-header',
-                '--allow-file-access-from-files',
-                '--print-to-pdf=' . escapeshellarg($pdfFile),
-                '"file://' . $htmlFile . '"',
-                '2>&1',
-            ]);
-
-            exec($cmd, $output, $exitCode);
-
-            if (! file_exists($pdfFile) || filesize($pdfFile) < 100) {
-                throw new \RuntimeException(
-                    'Chrome PDF failed (exit ' . $exitCode . '): ' . implode("\n", $output)
-                );
-            }
-
-            return file_get_contents($pdfFile);
-
-        } finally {
-            @unlink($htmlFile);
-            @unlink($pdfFile);
-        }
-    }
-
-    private function renderWithDompdf(string $html): string
-    {
-        $pdf = Pdf::loadHTML($html)->setPaper('a4', 'portrait');
-        return $pdf->output();
+        return app(\App\Services\HtmlPdfRenderer::class)->render($html);
     }
 
     // ── Private helpers ────────────────────────────────────────────────────

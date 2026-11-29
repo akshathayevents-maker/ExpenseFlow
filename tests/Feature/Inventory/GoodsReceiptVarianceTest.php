@@ -62,7 +62,7 @@ it('can close an item that never arrived; failed receipts drop the upload', func
     ])->assertSessionHasErrors("lines.{$line->id}");
     expect(GoodsReceipt::count())->toBe(0)->and(Storage::disk('private')->allFiles())->toBe([]);   // upload cleaned up
 
-    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), [
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(),
         'lines' => [$line->id => ['received' => '', 'close' => '1']],
     ])->assertSessionHasNoErrors();
     expect($p->fresh()->status)->toBe('received')->and($item->fresh()->current_stock)->toBe(0.0);
@@ -70,7 +70,7 @@ it('can close an item that never arrived; failed receipts drop the upload', func
 
 it('keeps partial receipts open when the rest is still coming', function () {
     [, $p, $line] = approvedPurchase();
-    $this->actingAs(icUser('employee', true))->post(route('inventory.purchases.receive', $p), [
+    $this->actingAs(icUser('employee', true))->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(),
         'lines' => [$line->id => ['received' => 6, 'close' => '0']],
     ])->assertSessionHasNoErrors();
 
@@ -128,6 +128,6 @@ it('keeps short items open when more is coming', function () {
     expect($p->fresh()->status)->toBe('partially_received')->and($line->fresh()->pendingBaseQuantity())->toBe(6.0);
 
     // second delivery: bill already on file, so it is optional now
-    $this->post(route('inventory.purchases.receive', $p), ['mode' => 'all'])->assertSessionHasNoErrors();
+    $this->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'mode' => 'all'])->assertSessionHasNoErrors();
     expect($p->fresh()->status)->toBe('received');
 });

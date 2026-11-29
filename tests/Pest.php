@@ -6,6 +6,8 @@ use App\Models\LeaveRequest;
 use App\Models\User;
 use App\Services\Ai\RecipeAiClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /*
@@ -151,4 +153,15 @@ function fakeRecipe(string $dish, int $people = 100): array
             ['title' => 'Temper and mix', 'instruction' => 'Heat oil on medium, add the tempering until it splutters, fold gently into the rice without breaking grains. Hold above 65 °C.', 'instruction_ta' => 'எண்ணெயில் தாளித்து சாதத்தில் மெதுவாக கலக்கவும். 65 °C க்கு மேல் வைக்கவும்.', 'duration_minutes' => 10],
         ],
     ];
+}
+
+/** A supplier bill for goods-receipt posts (the first receipt of a purchase must attach one). Fakes the private disk once per test. */
+function rcvBill(): UploadedFile
+{
+    if (! app()->bound('test.rcvBillFaked')) {
+        Storage::fake('private');
+        app()->instance('test.rcvBillFaked', true);
+    }
+
+    return UploadedFile::fake()->create('bill.pdf', 20, 'application/pdf');
 }

@@ -115,8 +115,9 @@ class MaterialRequestController extends Controller
 
         if ($request->filled('meal_entry_id')) {
             $entry = MealEntry::with('items', 'client')->findOrFail($request->integer('meal_entry_id'));
-            $type = $request->input('meal_type');
-            $line = $entry->items->firstWhere('meal_type', $type);
+            $line = $request->filled('meal_type') ? $entry->items->firstWhere('meal_type', $request->input('meal_type'))
+                : $entry->items->first(fn ($i) => ($i->planned_count ?? $i->actual_count) > 0);
+            $type = $line?->meal_type ?? $request->input('meal_type');
             $prefill = array_merge($prefill, [
                 'source' => 'meal', 'meal_entry_id' => $entry->id, 'meal_type' => $type,
                 'required_date' => $entry->entry_date->toDateString(),
@@ -138,6 +139,15 @@ class MaterialRequestController extends Controller
         }
 
         return view('inventory.material-requests.form', $this->formData(null, $prefill, $request->user()));
+    }
+
+    /** Materials for a preparation typed in step 2: a standard recipe scaled to the people count (JSON, nothing saved). */
+    public function recipeLines(Request $request, RecipeStandardService $standards): JsonResponse
+    {
+        $this->authorize('create', MaterialRequest::class);
+        $d = $request->validate(['recipe_id' => ['required', 'integer'], 'guest_count' => ['required', 'integer', 'min:1', 'max:100000']]);
+
+        return response()->json($standards->suggest((int) $d['recipe_id'], (int) $d['guest_count']) ?? ['lines' => []]);
     }
 
     /** Pre-fill for a hall order: date, time, preparations from the final menu, materials from matching recipes. */
@@ -428,13 +438,15 @@ class MaterialRequestController extends Controller
             'lines' => array_values($lines),
             'catalog' => $this->catalog(),
             'quickItems' => $this->quickItems($user),
-            'mealEntries' => MealEntry::with('client')->whereBetween('entry_date', [now('Asia/Kolkata')->subDays(2)->toDateString(), now('Asia/Kolkata')->addDays(7)->toDateString()])
+            'mealEntries' => MealEntry::with('client', 'items')->whereBetween('entry_date', [now('Asia/Kolkata')->subDays(2)->toDateString(), now('Asia/Kolkata')->addDays(7)->toDateString()])
                 ->orderBy('entry_date')->get(),
             'bookings' => HallBooking::where('status', '!=', 'cancelled')->whereIn('booking_type', ['hall_food', 'food_only'])
                 ->whereBetween('booking_date', [now('Asia/Kolkata')->subDays(2)->toDateString(), now('Asia/Kolkata')->addDays(30)->toDateString()])
                 ->orderBy('booking_date')->get(['id', 'customer_name', 'event_type', 'booking_date', 'number_of_people']),
             'mealTypes' => MealEntryItem::mealTypes(),
             'recipes' => Recipe::whereNull('superseded_at')->whereHas('ingredients', fn ($q) => $q->whereNotNull('quantity_per_guest'))->orderBy('name')->get(['id', 'name', 'version']),
+            // every current recipe for the preparation autosuggest; only those with per-person standards can fill materials
+            'recipeNames' => Recipe::whereNull('superseded_at')->orderBy('name')->get(['id', 'name', 'name_ta']),
             'suggestion' => $suggestion,
             'token' => (string) Str::uuid(),
             'today' => $today,

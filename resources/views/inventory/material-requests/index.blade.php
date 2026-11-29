@@ -78,6 +78,22 @@
 .mw-row[data-tone=info]{--tone:#3b6ea5}
 .mw-row[data-tone=ok]{--tone:var(--ef-emerald)}
 .mw-row[data-tone=bad]{--tone:var(--ef-danger)}
+/* rows that need the viewer: tinted, edge = urgency, reason line across the row */
+.mw-row.--attn{border-left-width:5px;background:color-mix(in srgb,var(--tone) 7%,var(--ef-surface))}
+.mw-row.--attn:hover{background:color-mix(in srgb,var(--tone) 11%,var(--ef-surface))}
+.mw-row[data-attn=warn]{--tone:var(--ef-amber)}
+.mw-row[data-attn=bad]{--tone:var(--ef-danger)}
+.mw-row[data-attn=info]{--tone:var(--ef-info)}
+.mw-attn{grid-column:1/-1;order:20;display:flex;align-items:center;gap:7px;min-width:0;margin:2px 0 0 46px;padding:6px 10px;border-radius:9px;background:color-mix(in srgb,var(--tone) 14%,transparent);font-size:.82rem;color:var(--ef-ink)}
+.mw-attn .bi{color:color-mix(in srgb,var(--tone) 80%,#000);flex:0 0 auto}
+.mw-attn b{flex:0 0 auto;color:color-mix(in srgb,var(--tone) 70%,#000);font-weight:800}
+.mw-attn span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:399.98px){.mw-attn{margin-left:0;flex-wrap:wrap}.mw-attn span{white-space:normal}}
+.mw-row.--attn .mw-do.--primary{background:color-mix(in srgb,var(--tone) 85%,#000);border-color:transparent}
+.mw-intro{display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px 14px;border-bottom:1px solid var(--ef-border);background:color-mix(in srgb,var(--c) 9%,var(--ef-surface));font-size:.86rem;color:var(--ef-ink-2);--c:var(--ef-info)}
+.mw-intro[data-tone=warn]{--c:var(--ef-amber)}
+.mw-intro .bi{font-size:1.1rem;color:color-mix(in srgb,var(--c) 80%,#000);margin-top:1px}
+.mw-intro b{color:var(--ef-ink)}
 .mw-what{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none;color:var(--ef-ink)}
 .mw-ico{flex:0 0 auto;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1rem}
 .mw-ico[data-src=meal]{background:rgba(216,154,61,.15);color:#9a6413}
@@ -230,6 +246,17 @@
                 <span class="mw-count"><b>{{ $requests->total() }}</b> {{ \Illuminate\Support\Str::plural('request', $requests->total()) }} · {{ $tabs[$tab] }}</span>
             </form>
 
+            @php
+                $intro = [
+                    'approve' => ['warn', 'bi-hourglass-split', ['request', 'waiting for your approval.'], 'Approve or adjust quantities — the kitchen cannot get materials until you do.'],
+                    'review' => ['warn', 'bi-exclamation-triangle-fill', ['usage report', 'to check.'], 'High wastage, missing quantities or more than the recipe standard. Open each, check with the cook, and mark it reviewed — stock is not changed.'],
+                    'handover' => ['info', 'bi-box-arrow-up', ['approved request', 'to hand over.'], 'Give the materials to the kitchen and record who collected them.'],
+                    'out' => ['info', 'bi-arrow-left-right', ['request', 'with materials out with the kitchen.'], 'Record returns when they come back; overdue usage reports are shown in red.'],
+                ][$tab] ?? null;
+            @endphp
+            @if($intro && $requests->total())
+                <div class="mw-intro" data-tone="{{ $intro[0] }}"><i class="bi {{ $intro[1] }}"></i><span><b>{{ $requests->total() }} {{ \Illuminate\Support\Str::plural($intro[2][0], $requests->total()) }} {{ $intro[2][1] }}</b> {{ $intro[3] }}</span></div>
+            @endif
             <div class="mw-th" aria-hidden="true">
                 <span>Request</span><span>Needed</span><span class="--c">Items</span><span class="--c">People</span><span>Requested by</span><span>Status</span><span class="--r">Action</span>
             </div>
@@ -241,8 +268,26 @@
                     $w = $due($r);
                     $for = \Illuminate\Support\Str::replaceLast(' · '.$r->required_date->format('d M'), '', $r->forLabel());   // date is shown in "Needed"
                     $title = $r->preparation_name ?: $for;
+                    // what this row needs from the person looking at it (null = nothing)
+                    $attn = null;
+                    $late = $r->required_date && $r->required_date->lt(today());
+                    $lateDays = $late ? $r->required_date->diffInDays(today()) : 0;
+                    if ($u->isAdmin() && $r->reconciliation_status === 'pending_review') {
+                        $why = app(\App\Services\Inventory\MaterialRequestService::class)->reviewReasons($r->loadMissing('items.item'));
+                        $attn = ['tone' => 'warn', 'icon' => 'bi-exclamation-triangle-fill', 'label' => 'Needs your check',
+                            'text' => ($why[0]['text'] ?? 'Unusual usage reported').(count($why) > 1 ? ' · +'.(count($why) - 1).' more' : '')];
+                    } elseif ($u->can('approve', $r)) {
+                        $attn = ['tone' => $late ? 'bad' : 'warn', 'icon' => 'bi-hourglass-split', 'label' => 'Waiting for your approval',
+                            'text' => ($r->requester?->name ?? 'Kitchen').' is waiting'.($late ? ' · needed '.$lateDays.' '.\Illuminate\Support\Str::plural('day', $lateDays).' ago' : '')];
+                    } elseif ($u->can('handover', $r)) {
+                        $attn = ['tone' => 'info', 'icon' => 'bi-box-arrow-up', 'label' => 'Ready to hand over', 'text' => 'Approved — give the materials to '.($r->requester?->name ?? 'the kitchen')];
+                    } elseif ($u->can('reconcile', $r)) {
+                        $attn = $late
+                            ? ['tone' => 'bad', 'icon' => 'bi-journal-x', 'label' => 'Usage not recorded', 'text' => $lateDays.' '.\Illuminate\Support\Str::plural('day', $lateDays).' overdue — record used, wasted and returned']
+                            : ['tone' => 'info', 'icon' => 'bi-journal-check', 'label' => 'Record usage', 'text' => 'After cooking — record used, wasted and returned'];
+                    }
                 @endphp
-                <div class="mw-row" data-tone="{{ $tone }}" data-request>
+                <div class="mw-row {{ $attn ? '--attn' : '' }}" data-tone="{{ $attn['tone'] ?? $tone }}" @if($attn) data-attn="{{ $attn['tone'] }}" @endif data-request>
                     <a class="mw-what" href="{{ route('inventory.material-requests.show', $r) }}">
                         <span class="mw-ico" data-src="{{ in_array($r->source, ['meal', 'hall'], true) ? $r->source : 'other' }}" aria-hidden="true"><i class="bi {{ $srcIcon($r) }}"></i></span>
                         <span class="mw-what-b">
@@ -260,6 +305,9 @@
                         @if($r->guest_count)<span><i class="bi bi-people"></i> {{ $r->guest_count }}</span>@endif
                         @if($r->requester)<span><i class="bi bi-person"></i> {{ $r->requester->name }}</span>@endif
                     </div>
+                    @if($attn)
+                        <div class="mw-attn" title="{{ $attn['text'] }}"><i class="bi {{ $attn['icon'] }}"></i><b>{{ $attn['label'] }}:</b> <span>{{ $attn['text'] }}</span></div>
+                    @endif
                     <div class="mw-st">
                         @include('inventory._status', ['label' => $r->statusLabel(), 'tone' => $tone])
                         @if($r->reconciliation_status === 'pending_review')<span class="ic-chip ic-chip--warn"><i class="bi bi-clipboard-data"></i> Usage review</span>@endif
@@ -274,7 +322,7 @@
                             <a class="mw-do --primary" href="{{ $show }}"><i class="bi bi-clipboard-data"></i> Record usage</a>
                         @else
                             @if($u->isAdmin() && $r->reconciliation_status === 'pending_review')
-                                <a class="mw-do --primary" href="{{ $show }}"><i class="bi bi-search"></i> Check</a>
+                                <a class="mw-do --primary --attn" href="{{ $show }}"><i class="bi bi-search"></i> Check</a>
                             @else
                                 <a class="mw-do --ghost" href="{{ $show }}">View <i class="bi bi-chevron-right"></i></a>
                             @endif

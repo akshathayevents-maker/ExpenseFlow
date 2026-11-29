@@ -112,6 +112,61 @@
 @media (max-width:639.98px){.pv-sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pv-check{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;font-weight:600;color:var(--ef-ink);margin:8px 0}
 .pv-check input{width:18px;height:18px;margin-top:2px;accent-color:var(--ef-emerald)}
+/* buy list: compact rows, inputs side by side on phones */
+.pv-step>span{display:flex;flex-direction:column}
+.pv-sub{font-style:normal;font-weight:600;font-size:.74rem;color:var(--ef-muted)}
+.pb-list{border-top:1px solid var(--ef-border)}
+.pb-h,.pb-row{display:grid;grid-template-columns:minmax(0,1fr) 170px 170px 100px;gap:12px;align-items:center;padding:10px 14px}
+.pb-h{background:var(--ef-bg-subtle);font-size:.64rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ef-muted);border-bottom:1px solid var(--ef-border)}
+.pb-h span:last-child,.pb-amt{text-align:right}
+.pb-row{border-bottom:1px solid var(--ef-border)}
+.pb-row.--off{opacity:.55}
+.pb-it b{display:block;font-weight:750;overflow-wrap:anywhere}
+.pb-it small{display:block;font-size:.74rem;color:var(--ef-muted)}
+.pb-in{position:relative;display:flex;min-width:0;align-items:center;margin:0;border:1px solid var(--ef-border);border-radius:10px;background:var(--ef-surface);min-height:44px;padding:0 10px;gap:4px}
+.pb-in:focus-within{border-color:var(--ef-gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--ef-gold) 15%,transparent)}
+.pb-in input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;font-weight:700;text-align:right;color:var(--ef-ink);padding:0}
+.pb-in em{font-style:normal;font-size:.76rem;font-weight:700;color:var(--ef-muted)}
+.pb-in .--pre{order:-1}
+.pb-cap{display:none}
+.pb-amt{font-weight:800;font-variant-numeric:tabular-nums}
+.pb-amt.--none{color:var(--ef-faint);font-weight:600;font-size:.78rem}
+.pb-bar{display:flex;align-items:center;gap:10px}
+.pb-sum{margin-right:auto;font-size:.84rem;color:var(--ef-muted)}
+.pb-sum b{color:var(--ef-ink);font-size:1rem}
+@media (max-width:719.98px){
+ .pb-h{display:none}
+ .pb-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"it amt" "q r";gap:8px 10px;padding:12px 14px}
+ .pb-it{grid-area:it}.pb-amt{grid-area:amt;align-self:start}
+ .pb-row .pb-in:nth-of-type(1){grid-area:q}.pb-row .pb-in:nth-of-type(2){grid-area:r}
+ .pb-cap{display:block;position:absolute;top:-7px;left:9px;padding:0 4px;background:var(--ef-surface);font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ef-muted)}
+ .pv-buy{padding-bottom:64px}
+ .pb-bar{position:fixed;left:0;right:0;bottom:0;z-index:1030;margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--ef-surface);border-top:1px solid var(--ef-border);box-shadow:0 -6px 16px rgba(0,0,0,.06)}
+ .pb-bar .pl-btn{flex:0 0 auto}
+}
+/* receive shortcut */
+.pv-recv{display:flex;margin:0 14px 12px;justify-content:center;white-space:normal;text-align:center}
+/* next step + guided buying */
+.pv-next{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ef-info) 35%,transparent);background:color-mix(in srgb,var(--ef-info) 7%,var(--ef-surface));border-left:4px solid var(--ef-info)}
+.pv-next>.bi{font-size:1.4rem;color:color-mix(in srgb,var(--ef-info) 75%,#000)}
+.pv-next>div{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pv-next b{font-size:.98rem}.pv-next span{font-size:.84rem;color:var(--ef-muted)}
+.pv-step{display:flex;align-items:center;gap:8px;font-weight:800;font-size:.9rem;margin-bottom:8px}
+.pv-step b{width:24px;height:24px;border-radius:50%;background:var(--ef-ink);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.76rem}
+.pv-step em{font-style:normal;font-weight:600;font-size:.74rem;color:var(--ef-muted)}
+.pv-sup{display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(0,1.2fr) minmax(0,.8fr);gap:10px;align-items:end;padding:12px;border:1px dashed var(--ef-border);border-radius:12px}
+.pv-or{font-size:.74rem;font-weight:800;color:var(--ef-muted);text-transform:uppercase;padding-bottom:12px}
+.pv-sup.--err{border:1.5px solid var(--ef-danger);background:color-mix(in srgb,var(--ef-danger) 5%,transparent)}
+.pv-sup.--err select,.pv-sup.--err [data-shop]{border-color:var(--ef-danger)}
+.pv-sup.--ok{border-style:solid;border-color:var(--ef-emerald);background:color-mix(in srgb,var(--ef-emerald) 4%,transparent)}
+.pv-ferr{grid-column:1/-1;color:var(--ef-danger);font-size:.82rem;font-weight:700}
+@media (max-width:719.98px){.pv-sup{grid-template-columns:1fr}.pv-or{padding:0;text-align:center}}
+.pv-review{border:1px solid var(--ef-border);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:.86rem;background:var(--ef-bg-subtle)}
+.pv-review .--k{color:var(--ef-muted)}
+.pv-review ul{margin:6px 0 0;padding-left:18px}
+.pv-review .--warn{color:var(--ef-danger);font-weight:700}
+@keyframes pvShake{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.pv-sup.--shake{animation:pvShake .3s 2}
 </style>
 @endpush
 
@@ -135,7 +190,25 @@
 
     @if(session('success'))<div class="alert alert-success mb-0">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="pl-err">{{ session('error') }}</div>@endif
-    @if($errors->any())<div class="pl-err"><b>Please fix:</b><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
+    @if($errors->any())<div class="pl-err"><b>Please fix:</b><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>@if($errors->hasAny(['vendor_id', 'supplier_name']))<a href="#act-buy" style="color:inherit;font-weight:800">Go to the supplier field ↓</a>@endif</div>@endif
+    @php
+        $buyErr = $errors->hasAny(['vendor_id', 'supplier_name', 'purchase_date', 'lines']) || collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'lines.'));
+        $next = match (true) {
+            $canBuy && $toBuy->isNotEmpty() => ['bi-cart-check', 'Next: buy the approved items', $plan->purchases->isEmpty() ? 'Pick the supplier / shop, check quantities and rates, then press Create purchase. You can buy part now and the rest from another shop later.' : $toBuy->count().' '.Str::plural('item', $toBuy->count()).' still to buy — make another purchase for them, or close the plan if they are not needed.', '#act-buy', 'Go to buying'],
+            $plan->purchases->contains(fn ($pu) => auth()->user()->can('receive', $pu)) => ['bi-box-arrow-in-down', 'Next: receive the goods when they arrive', 'Open Receive, check the quantities, type the bill rates, attach the bill photo and submit — stock goes up then.', route('inventory.purchases.receive-form', $plan->purchases->first(fn ($pu) => auth()->user()->can('receive', $pu))), 'Receive goods'],
+            $approving => ['bi-check2-square', 'Next: review and approve', 'Check each quantity (you can reduce it), then approve or send it back.', '#pvApprove', 'Go to items'],
+            auth()->user()->can('submit', $plan) => ['bi-send', 'Next: send for approval', 'Check the items below. When the list is right, press Send for approval at the top.', null, null],
+            $st === 'submitted' => ['bi-hourglass-split', 'Waiting for approval', 'An admin will review this plan. You will be able to buy once it is approved.', null, null],
+            default => null,
+        };
+    @endphp
+    @if($next)
+        <div class="pv-next">
+            <i class="bi {{ $next[0] }}"></i>
+            <div><b>{{ $next[1] }}</b><span>{{ $next[2] }}</span></div>
+            @if($next[3])<a href="{{ $next[3] }}" class="pl-btn --main --sm">{{ $next[4] }} <i class="bi {{ str_starts_with($next[3], '#') ? 'bi-arrow-down' : 'bi-arrow-right' }}"></i></a>@endif
+        </div>
+    @endif
     @if($st === 'rejected')<div class="pl-err"><b>Sent back by {{ $plan->rejecter?->name }}:</b> {{ $plan->rejection_reason }} — edit the plan and send it again.</div>@endif
     @if($plan->approval_note)<div class="alert alert-info mb-0"><b>Approval note:</b> {{ $plan->approval_note }}</div>@endif
 
@@ -262,32 +335,43 @@
 
     {{-- Buy from the plan --}}
     @if($canBuy && $toBuy->isNotEmpty())
-        <form method="POST" action="{{ route('inventory.plans.buy', $plan) }}">
+        <form method="POST" action="{{ route('inventory.plans.buy', $plan) }}" id="act-buy" class="pv-buy {{ $buyErr ? '--err' : '' }}" novalidate>
             @csrf
             <input type="hidden" name="client_token" value="{{ Str::uuid() }}">
             <section class="pl-panel" style="--acc:color-mix(in srgb,var(--ef-info) 75%,#000)">
                 <div class="pl-ph" style="--tint:color-mix(in srgb,var(--ef-info) 5%,transparent)"><h2><i class="bi bi-cart-check"></i> Buy from this plan</h2><span class="--r">one purchase per supplier / shop</span></div>
-                <div class="pl-pb pl-grid">
-                    <label class="pl-field">Supplier<select name="vendor_id"><option value="">— type shop name instead —</option>@foreach($vendors as $v)<option value="{{ $v->id }}" @selected(old('vendor_id') == $v->id)>{{ $v->name }}</option>@endforeach</select></label>
-                    <label class="pl-field">or shop name<input name="supplier_name" maxlength="150" value="{{ old('supplier_name') }}" placeholder="e.g. Ukkadam market"></label>
-                    <label class="pl-field">Purchase date<input type="date" name="purchase_date" required value="{{ old('purchase_date', now()->toDateString()) }}"></label>
+                @php $supErr = $errors->hasAny(['vendor_id', 'supplier_name']); @endphp
+                <div class="pl-pb">
+                    <div class="pv-step"><b>1</b> Where are you buying from? <em>required</em></div>
+                    <div class="pv-sup {{ $supErr ? '--err' : '' }}" data-sup>
+                        <label class="pl-field">Supplier (saved list)<select name="vendor_id" data-vendor><option value="">— not in the list —</option>@foreach($vendors as $v)<option value="{{ $v->id }}" @selected(old('vendor_id') == $v->id)>{{ $v->name }}</option>@endforeach</select></label>
+                        <span class="pv-or">or</span>
+                        <label class="pl-field">Shop name<input name="supplier_name" data-shop maxlength="150" value="{{ old('supplier_name') }}" placeholder="e.g. Ukkadam market"></label>
+                        <label class="pl-field">Purchase date<input type="date" name="purchase_date" required value="{{ old('purchase_date', now()->toDateString()) }}"></label>
+                        <div class="pv-ferr" data-sup-err @unless($supErr) hidden @endunless><i class="bi bi-exclamation-circle"></i> Choose a supplier from the list <b>or</b> type the shop name.</div>
+                    </div>
+                    <div class="pv-step" style="margin-top:14px;margin-bottom:0"><b>2</b> <span>Check what you are buying now<em class="pv-sub">Set qty 0 to buy it later · leave rate empty if not known</em></span></div>
                 </div>
                 <div style="overflow-x:auto">
-                <table class="pv-tbl">
-                    <thead><tr><th>Item</th><th class="r">Left to buy</th><th class="r">Buy now</th><th class="r">Rate ₹ / unit</th></tr></thead>
-                    <tbody>
+                <div class="pb-list">
+                    <div class="pb-h"><span>Item</span><span>Buy now</span><span>Rate ₹ / unit</span><span>Amount</span></div>
                     @foreach($toBuy as $l)
-                        <tr><td><b>{{ $l['name'] }}</b><small>{{ $l['unit'] }}</small></td>
-                            <td data-l="Left to buy" class="r">{{ $q($l['to_order']) }} {{ $l['unit'] }}</td>
-                            <td data-l="Buy now" class="r"><input type="number" step="0.001" min="0" max="{{ $l['to_order'] }}" name="lines[{{ $l['id'] }}][quantity]" value="{{ old('lines.'.$l['id'].'.quantity', $q($l['to_order'])) }}" aria-label="Buy now {{ $l['name'] }}"></td>
-                            <td data-l="Rate" class="r"><input type="number" step="0.01" min="0" name="lines[{{ $l['id'] }}][rate]" value="{{ old('lines.'.$l['id'].'.rate', $l['estimate']) }}" aria-label="Rate {{ $l['name'] }}"></td></tr>
+                        <div class="pb-row" data-brow>
+                            <div class="pb-it"><b>{{ $l['name'] }}</b><small>{{ $q($l['to_order']) }} {{ $l['unit'] }} left to buy</small></div>
+                            <label class="pb-in"><span class="pb-cap">Qty</span>
+                                <input data-bq data-name="{{ $l['name'] }}" data-unit="{{ $l['unit'] }}" type="number" step="0.001" min="0" max="{{ $l['to_order'] }}" inputmode="decimal" name="lines[{{ $l['id'] }}][quantity]" value="{{ old('lines.'.$l['id'].'.quantity', $q($l['to_order'])) }}" aria-label="Buy now {{ $l['name'] }}"><em>{{ $l['unit'] }}</em></label>
+                            <label class="pb-in"><span class="pb-cap">Rate</span><em class="--pre">₹</em>
+                                <input data-br type="number" step="0.01" min="0" inputmode="decimal" name="lines[{{ $l['id'] }}][rate]" value="{{ old('lines.'.$l['id'].'.rate', $l['estimate']) }}" placeholder="later" aria-label="Rate {{ $l['name'] }}"></label>
+                            <span class="pb-amt" data-amt>—</span>
+                        </div>
                     @endforeach
-                    </tbody>
-                </table>
+                </div>
                 </div>
                 <div class="pl-pb" style="border-top:1px solid var(--ef-border)">
+                    <div class="pv-step"><b>3</b> Confirm</div>
+                    <div class="pv-review" data-review aria-live="polite"></div>
                     <p class="pl-note" style="margin-bottom:8px">Don't know the price yet? Leave the rate empty — the storekeeper enters the billed rate when receiving and the purchase total updates then. Clear a quantity (or set 0) to buy that item later or from another shop. The purchase is already approved through this plan; stock rises only when the goods are received.</p>
-                    <button class="pl-btn --main"><i class="bi bi-cart-check"></i> Create purchase</button>
+                    <div class="pb-bar"><span class="pb-sum" data-bar-sum>—</span><button class="pl-btn --main" data-buy-btn><i class="bi bi-cart-check"></i> Create purchase</button></div>
                 </div>
             </section>
         </form>
@@ -302,6 +386,9 @@
                     <span><b>{{ $pu->reference() }}</b> · {{ $pu->vendor?->name ?? $pu->supplier_name }}<small>{{ $pu->purchase_date?->format('d M Y') }} · {{ $pu->items_count }} items · ₹{{ number_format((float) $pu->grand_total, 0) }}</small></span>
                     <span class="pl-chip" data-s="{{ in_array($pu->status, ['received', 'completed'], true) ? 'as_planned' : ($pu->status === 'cancelled' || $pu->status === 'rejected' ? 'dropped' : 'awaiting') }}">{{ $pu->statusLabel() }}</span>
                 </a>
+                @can('receive', $pu)
+                    <a class="pl-btn --ok pv-recv" href="{{ route('inventory.purchases.receive-form', $pu) }}"><i class="bi bi-box-arrow-in-down"></i> Goods came? Receive {{ $pu->reference() }} — enter rates &amp; upload bill</a>
+                @endcan
             @endforeach
             @if($progress['open_purchases'])<p class="pl-note" style="padding:8px 14px;border-top:1px solid var(--ef-border)">When goods arrive, open the purchase and use <b>Receive goods</b>: record what came, anything rejected, a different rate, or extra items.</p>@endif
         </section>
@@ -347,6 +434,34 @@
     @endif
 </div>
 @push('scripts')
+<script>
+(() => {
+    const f = document.getElementById('act-buy'); if (!f) return;
+    const sup = f.querySelector('[data-sup]'), ven = f.querySelector('[data-vendor]'), shop = f.querySelector('[data-shop]'), err = f.querySelector('[data-sup-err]'), rv = f.querySelector('[data-review]');
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const who = () => ven.value ? ven.options[ven.selectedIndex].text : shop.value.trim();
+    function review() {
+        const rows = [...f.querySelectorAll('[data-bq]')].map(q => ({n: q.dataset.name, u: q.dataset.unit, q: parseFloat(q.value) || 0, r: parseFloat(q.closest('[data-brow]').querySelector('[data-br]').value) || 0})).filter(x => x.q > 0);
+        const tot = rows.reduce((a, x) => a + x.q * x.r, 0), unpriced = rows.filter(x => !x.r).length, w = who();
+        f.querySelectorAll('[data-brow]').forEach(r => { const q = parseFloat(r.querySelector('[data-bq]').value) || 0, rt = parseFloat(r.querySelector('[data-br]').value) || 0, a = r.querySelector('[data-amt]');
+            r.classList.toggle('--off', !q); a.classList.toggle('--none', !(q && rt)); a.textContent = !q ? 'later' : (rt ? '₹' + Math.round(q * rt).toLocaleString('en-IN') : 'rate later'); });
+        const bar = f.querySelector('[data-bar-sum]'); if (bar) bar.innerHTML = `<b>${rows.length}</b> ${rows.length === 1 ? 'item' : 'items'}${tot ? ' · <b>₹' + Math.round(tot).toLocaleString('en-IN') + '</b>' : ''}`;
+        sup.classList.toggle('--ok', !!w); if (w) { sup.classList.remove('--err'); err.hidden = true; }
+        rv.innerHTML = `<div><span class="--k">Buying from</span> ${w ? '<b>' + esc(w) + '</b>' : '<span class="--warn">not chosen yet — step 1</span>'}</div>`
+            + `<div><span class="--k">Items</span> <b>${rows.length}</b>${rows.length ? ' · total <b>₹' + Math.round(tot).toLocaleString('en-IN') + '</b>' + (unpriced ? ` <span class="--k">(+ ${unpriced} without rate — priced at receiving)</span>` : '') : ' <span class="--warn">— enter at least one quantity</span>'}</div>`
+            + (rows.length ? '<ul>' + rows.map(x => `<li>${esc(x.n)} — ${+x.q.toFixed(3)} ${esc(x.u)}${x.r ? ' @ ₹' + x.r : ''}</li>`).join('') + '</ul>' : '');
+    }
+    f.addEventListener('input', review); f.addEventListener('change', review); review();
+    f.addEventListener('submit', e => {
+        if (!who()) {
+            e.preventDefault(); sup.classList.add('--err'); err.hidden = false;
+            sup.scrollIntoView({behavior: 'smooth', block: 'center'}); sup.classList.remove('--shake'); void sup.offsetWidth; sup.classList.add('--shake');
+            setTimeout(() => ven.focus({preventScroll: true}), 350);
+        }
+    });
+    if (f.classList.contains('--err')) setTimeout(() => sup.scrollIntoView({block: 'center'}), 60);
+})();
+</script>
 <script>
 (() => {
     const rows = [...document.querySelectorAll('.pr[data-s]')], find = document.querySelector('[data-pr-find]'), none = document.querySelector('[data-pr-none]');

@@ -64,7 +64,7 @@
                     <select class="ic-select" id="meal_entry_id" name="meal_entry_id">
                         <option value="">Choose…</option>
                         @foreach($mealEntries as $e)
-                            <option value="{{ $e->id }}" data-date="{{ $e->entry_date->toDateString() }}" @selected((string) $v('meal_entry_id') === (string) $e->id)>{{ $e->entry_date->format('D d M') }} · {{ $e->client?->name }}</option>
+                            <option value="{{ $e->id }}" data-date="{{ $e->entry_date->toDateString() }}" data-counts='@json($e->items->mapWithKeys(fn ($it) => [$it->meal_type => (int) ($it->planned_count ?? $it->actual_count)]))' @selected((string) $v('meal_entry_id') === (string) $e->id)>{{ $e->entry_date->format('D d M') }} · {{ $e->client?->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -99,7 +99,7 @@
                 <div class="mrp-head" aria-hidden="true"><span>Preparation</span><span>People</span><span></span></div>
                 @foreach($preps as $i => $p)
                     <div class="mrp-row" data-prep>
-                        <input class="ic-input" name="preparations[{{ $i }}][name]" value="{{ $p['name'] }}" maxlength="150"
+                        <input class="ic-input" list="mrpRecipes" autocomplete="off" data-prep-name name="preparations[{{ $i }}][name]" value="{{ $p['name'] }}" maxlength="150"
                                placeholder="{{ $i === 0 ? 'e.g. Upma' : 'e.g. Coffee' }}" aria-label="Preparation {{ $i + 1 }}">
                         <div class="mrp-num">
                             <input class="ic-input" type="number" min="1" step="1" inputmode="numeric" data-prep-people
@@ -117,9 +117,11 @@
                 <button type="button" class="ic-btn ic-btn--sm" id="mrpAdd"><i class="bi bi-plus-lg"></i> Add preparation</button>
                 <span class="mrp-sum" id="mrpSum" aria-live="polite"></span>
             </div>
+            <datalist id="mrpRecipes">@foreach($recipeNames as $rc)<option value="{{ $rc->name }}">{{ $rc->name_ta }}</option>@endforeach</datalist>
+            <p class="ic-note" style="margin:-8px 0 12px"><i class="bi bi-magic"></i> Start typing a dish — pick a standard recipe and its materials load in step 3 for the people count.</p>
             <template id="mrpTpl">
                 <div class="mrp-row" data-prep>
-                    <input class="ic-input" name="preparations[__I__][name]" maxlength="150" placeholder="e.g. Coffee" aria-label="Preparation">
+                    <input class="ic-input" list="mrpRecipes" autocomplete="off" data-prep-name name="preparations[__I__][name]" maxlength="150" placeholder="e.g. Coffee" aria-label="Preparation">
                     <div class="mrp-num">
                         <input class="ic-input" type="number" min="1" step="1" inputmode="numeric" data-prep-people name="preparations[__I__][people]" placeholder="0" aria-label="Number of people">
                         <i class="bi bi-people" aria-hidden="true"></i>
@@ -217,7 +219,11 @@
             ? filled.length + ' preparations' + (m ? ' · up to ' + m + ' people' : '') : '';
     }
     document.getElementById('mrpAdd').addEventListener('click', () => {
+        const prev = rows().map(r => r.querySelector('[data-prep-people]')).filter(p => p.value).pop();
         list.insertAdjacentHTML('beforeend', document.getElementById('mrpTpl').innerHTML.replaceAll('__I__', String(nextPrep++)));
+        // new preparation serves the same people: copy the last count (stays automatic if that one was)
+        const np = list.lastElementChild.querySelector('[data-prep-people]');
+        if (prev) { np.value = prev.value; if (prev.dataset.auto) np.dataset.auto = '1'; }
         list.lastElementChild.querySelector('input').focus();
         summarise();
     });
@@ -294,6 +300,68 @@
         if (o?.dataset.guests) rows().forEach(r => { const p = r.querySelector('[data-prep-people]'); if (!p.value) p.value = o.dataset.guests; });
         summarise();
     }));
+    /* ── People from the meal register entry (company + meal) ── */
+    const entrySel = document.getElementById('meal_entry_id'), mealSel = document.getElementById('meal_type');
+    function mealPeople() {
+        const o = entrySel?.selectedOptions[0]; if (!o?.dataset.counts) return;
+        let counts = {}; try { counts = JSON.parse(o.dataset.counts); } catch (_) {}
+        if (!counts[mealSel.value]) { const k = Object.keys(counts).find(k => counts[k] > 0); if (k) mealSel.value = k; }
+        const n = counts[mealSel.value]; if (!n) return;
+        rows().forEach(r => { const p = r.querySelector('[data-prep-people]'); if (!p.value || p.dataset.auto) { p.value = n; p.dataset.auto = '1'; } });
+        summarise(); loadRecipes();
+    }
+    entrySel?.addEventListener('change', mealPeople); mealSel?.addEventListener('change', mealPeople);
+    list.addEventListener('input', e => { if (e.target.matches('[data-prep-people]')) delete e.target.dataset.auto; });
+
+    /* ── Preparation = standard recipe → load its materials for the people count ── */
+    const RECIPES = @json($recipeNames->mapWithKeys(fn ($r) => [mb_strtolower($r->name) => $r->id]));
+    const STD_URL = @json(route('inventory.standards.index'));
+    const LINES_URL = @json(route('inventory.material-requests.recipe-lines'));
+    let autoGrid = false, seq = 0, tmr;
+    document.querySelector('[data-ic-grid], .ic-grid')?.addEventListener('input', () => { autoGrid = false; });
+    function loadRecipes() { clearTimeout(tmr); tmr = setTimeout(doLoad, 350); }
+    async function doLoad() {
+        const want = rows().map(r => ({id: RECIPES[r.querySelector('[data-prep-name]').value.trim().toLowerCase()], name: r.querySelector('[data-prep-name]').value.trim(), people: parseInt(r.querySelector('[data-prep-people]').value, 10) || 0}))
+            .filter(x => x.id && x.people > 0);
+        const missing = rows().map(r => r.querySelector('[data-prep-name]').value.trim()).filter(n => n && !RECIPES[n.toLowerCase()]);
+        if (!want.length) return;
+        const my = ++seq;
+        const res = await Promise.all(want.map(w => fetch(LINES_URL + '?recipe_id=' + w.id + '&guest_count=' + w.people, {headers: {Accept: 'application/json'}}).then(r => r.ok ? r.json() : {lines: []}).catch(() => ({lines: []}))));
+        if (my !== seq) return;
+        const merged = new Map();
+        res.forEach((d, i) => (d.lines || []).forEach(l => {
+            const k = l.inventory_item_id + '|' + l.unit, m = merged.get(k);
+            if (m) { m.quantity = +(m.quantity + l.quantity).toFixed(3); m.from.push(want[i].name); }
+            else merged.set(k, {...l, from: [want[i].name]});
+        }));
+        const lines = [...merged.values()].map(l => ({...l, note: 'From recipe: ' + l.from.join(', ')}));
+        const noStd = want.filter((w, i) => !(res[i].lines || []).length).map(w => w.name);
+        const grid = window.icGrids?.request; if (!grid) return;
+        if (!lines.length) {
+            note.innerHTML = '<div><span class="--warn"><i class="bi bi-info-circle"></i> ' + esc(noStd.join(', ')) + ': recipe found, but no per-person quantities are set yet — add materials below, or set them in <a href="' + esc(STD_URL) + '" target="_blank" rel="noopener">Recipe standards</a>.</span></div>';
+            note.hidden = false; return;
+        }
+        const say = applied => {
+            note.innerHTML = '<div><i class="bi bi-magic"></i> <b>' + (applied ? 'Materials loaded from recipes' : 'Recipe quantities ready') + ':</b> ' + want.map(w => esc(w.name) + ' × ' + w.people).join(', ') + '. Check and edit as needed.</div>'
+                + (noStd.length ? '<div><span class="--warn">No per-person quantities yet: ' + esc(noStd.join(', ')) + ' — add their materials below.</span></div>' : '')
+                + (missing.length ? '<div><span class="--warn">No standard recipe: ' + esc(missing.join(', ')) + ' — add their materials below.</span></div>' : '');
+            note.hidden = false;
+        };
+        if (!grid.filledCount() || autoGrid) { grid.setLines(lines); autoGrid = true; say(true); return; }
+        say(false);
+        const b = document.createElement('div');
+        b.innerHTML = '<button type="button" class="ic-btn ic-btn--sm ic-btn--gold"><i class="bi bi-arrow-repeat"></i> Replace materials with recipe quantities</button>';
+        b.querySelector('button').onclick = () => { grid.setLines(lines); autoGrid = true; say(true); };
+        note.appendChild(b);
+    }
+    list.addEventListener('change', e => { if (e.target.matches('[data-prep-name], [data-prep-people]')) loadRecipes(); });
+    list.addEventListener('input', e => { if (e.target.matches('[data-prep-name]') && RECIPES[e.target.value.trim().toLowerCase()]) loadRecipes(); if (e.target.matches('[data-prep-people]')) loadRecipes(); });
+    if (entrySel?.value) {   // count pre-filled from the meal entry stays "automatic" until the user types their own
+        let c = {}; try { c = JSON.parse(entrySel.selectedOptions[0]?.dataset.counts || '{}'); } catch (_) {}
+        rows().forEach(r => { const p = r.querySelector('[data-prep-people]'); if (!p.value || +p.value === +c[mealSel.value]) p.dataset.auto = '1'; });
+        if (!rows().some(r => r.querySelector('[data-prep-people]').value)) mealPeople();
+    }
+
     document.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => window.icGrids?.request?.addItem(b.dataset.quick)));
     document.addEventListener('ic-grid-total', e => { if (e.detail.mode === 'request') document.getElementById('icRows').textContent = e.detail.rows; });
     document.getElementById('recipeSuggest')?.addEventListener('change', e => {

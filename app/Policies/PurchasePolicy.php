@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Purchase;
+use App\Models\PurchasePlan;
 use App\Models\User;
 
 class PurchasePolicy
@@ -46,9 +47,28 @@ class PurchasePolicy
         return $this->approve($user, $p);
     }
 
+    /**
+     * Storekeepers receive any purchase. The person who bought it (purchase creator, or the employee who prepared
+     * its purchase plan) may also receive it — in this kitchen the buyer is usually the storekeeper too (2026-11-28).
+     */
     public function receive(User $user, Purchase $p): bool
     {
-        return $user->isStorekeeper() && $p->isReceivable();
+        return $p->isReceivable() && $this->handles($user, $p);
+    }
+
+    /** Enter billed rates for lines received without a price. */
+    public function price(User $user, Purchase $p): bool
+    {
+        return $this->handles($user, $p);
+    }
+
+    private function handles(User $user, Purchase $p): bool
+    {
+        if ($user->isStorekeeper() || $p->created_by === $user->id) {
+            return true;
+        }
+
+        return $p->purchase_plan_id && PurchasePlan::whereKey($p->purchase_plan_id)->value('created_by') === $user->id;
     }
 
     public function cancel(User $user, Purchase $p): bool

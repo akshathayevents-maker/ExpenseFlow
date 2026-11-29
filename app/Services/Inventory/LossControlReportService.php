@@ -128,6 +128,11 @@ class LossControlReportService
             'qty' => ($t->signedQuantity() > 0 ? '+' : '').$t->signedQuantity().' '.$t->item?->unit,
             'balance' => $t->balance_after, 'reference' => $t->reference_label ?? '—', 'by' => $t->creator?->name, 'notes' => $t->notes,
             '_link' => $this->txnLink($t),
+            // extra fields for the detailed movements view (CSV only uses the declared columns)
+            '_at' => $t->created_at->timezone('Asia/Kolkata'), '_type' => $t->type, '_signed' => (float) $t->signedQuantity(),
+            '_unit' => $t->item?->unit, '_item_id' => $t->inventory_item_id, '_item_ta' => $t->item?->name_ta, '_cat' => $t->item?->category?->name,
+            '_value' => round(abs((float) $t->signedQuantity()) * (float) ($t->unit_cost ?? $t->item?->average_cost ?? 0), 2),
+            '_before' => $t->balance_before,
         ])->all();
     }
 

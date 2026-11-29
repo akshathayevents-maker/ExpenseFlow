@@ -83,7 +83,7 @@ it('converts purchase units to the stock unit and refuses impossible conversions
     expect(Purchase::first()->items->first()->base_quantity)->toBe(0.5);
 });
 
-it('only admins approve, only storekeepers receive, and stock rises only on receipt (partial receipts)', function () {
+it('only admins approve, only storekeepers or the buyer receive, and stock rises only on receipt (partial receipts)', function () {
     $emp = icUser();
     $admin = icUser('admin');
     $store = icUser('employee', true);
@@ -106,15 +106,15 @@ it('only admins approve, only storekeepers receive, and stock rises only on rece
     $this->actingAs($admin)->post(route('inventory.purchases.approve', $p))->assertRedirect();
     expect($p->fresh()->status)->toBe('approved')->and($rice->fresh()->current_stock)->toBe(2.0);
 
-    $this->actingAs($emp)->post(route('inventory.purchases.receive', $p), ['lines' => [$line->id => ['received' => 1]]])->assertForbidden();
+    $this->actingAs(icUser())->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [$line->id => ['received' => 1]]])->assertForbidden(); // other employees can't (the buyer can — see ReceiveBillScanTest)
 
-    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['lines' => [$line->id => ['received' => 1]]])->assertRedirect();
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [$line->id => ['received' => 1]]])->assertRedirect();
     expect($p->fresh()->status)->toBe('partially_received')->and($rice->fresh()->current_stock)->toBe(27.0);
 
     // cannot receive more than still due
-    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['lines' => [$line->id => ['received' => 2]]])
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [$line->id => ['received' => 2]]])
         ->assertSessionHasErrors();
-    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['lines' => [$line->id => ['received' => 1]]]);
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [$line->id => ['received' => 1]]]);
     expect($p->fresh()->status)->toBe('received')->and($rice->fresh()->current_stock)->toBe(52.0)
         ->and($p->receipts()->count())->toBe(2);
 

@@ -492,7 +492,7 @@
 
         <div id="uploadPlaceholder">
             <div class="ef-upi-upload-icon"><i class="bi bi-image"></i></div>
-            <p class="ef-upi-upload-title">Upload Bill / QR / Screenshot</p>
+            <p class="ef-upi-upload-title">Upload Bill / QR / Screenshot <span style="font-weight:600;opacity:.7">(optional)</span></p>
             <p class="ef-upi-upload-sub">Tap to pick from gallery</p>
             <button type="button" id="btnCamera" class="ef-upi-camera-pill">
                 <i class="bi bi-camera"></i> Take Photo
@@ -784,7 +784,7 @@
         if (zone.classList.contains('is-processing')) { e.preventDefault(); return; }
         const hasQr = (qrInput.getAttribute('name') === 'qr' && qrInput.files.length > 0) ||
                       (camInput.getAttribute('name') === 'qr' && camInput.files.length > 0);
-        if (!titleInput.value.trim() || !parseFloat(document.getElementById('amount').value) || !hasQr) return;
+        if (!titleInput.value.trim() || !parseFloat(document.getElementById('amount').value)) return;   // QR / bill is optional
         submitted = true;
         const btn = document.getElementById('btnSubmit');
         btn.disabled = true;

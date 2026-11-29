@@ -36,6 +36,13 @@ return [
     ],
 
     // ── Legacy fixed sections (migration reference only) ───────────────────
+    // Order courses are printed/served on the menu card (event-service order). Keys not listed print after these.
+    'serve_order' => [
+        'welcome_drink', 'beverages', 'sweet', 'starter', 'soup', 'salad', 'evening_snacks', 'tiffin', 'live_counter',
+        'indian_bread', 'main_course', 'gravy', 'dry_curry', 'poriyal', 'kootu', 'rice',
+        'dessert', 'ice_cream', 'fruit', 'beeda', 'other',
+    ],
+
     'sections' => [
         'breakfast'      => ['en' => 'Breakfast',       'ta' => 'காலை உணவு'],
         'lunch'          => ['en' => 'Lunch',            'ta' => 'மதிய உணவு'],

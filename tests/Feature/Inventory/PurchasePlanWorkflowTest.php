@@ -1,7 +1,12 @@
 <?php
 
+use App\Models\AppNotification;
+use App\Models\GoodsReceipt;
+use App\Models\InventoryTransaction;
 use App\Models\Purchase;
 use App\Models\PurchasePlan;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /** Employee prepares → admin approves (changing a qty) → employee buys → storekeeper receives → plan closed. */
 function pwSetup(): array
@@ -64,7 +69,7 @@ it('runs the full plan → approve → buy → receive → close flow with diffe
     // 4. storekeeper receives: 20 kg onions (rest not coming), tomatoes 20 of which 4 rejected, plus 2 kg extra garlic
     $garlic = icItem('Garlic', 'kg', 0);
     $lines = $purchase->items->keyBy('inventory_item_id');
-    $this->actingAs($store)->post(route('inventory.purchases.receive', $purchase), [
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $purchase), ['bill_file' => rcvBill(),
         'lines' => [
             $lines[$onion->id]->id => ['received' => 20, 'close' => '1', 'remarks' => 'Only 20 kg at the shop'],
             $lines[$tomato->id]->id => ['received' => 16, 'rejected' => 4, 'close' => '1', 'remarks' => 'Spoiled'],
@@ -96,7 +101,7 @@ it('closes a plan without a note when everything arrived as planned', function (
     $this->actingAs($store)->post(route('inventory.plans.buy', $plan), ['purchase_date' => now()->toDateString(), 'supplier_name' => 'Shop',
         'lines' => [$plan->items->first()->id => ['quantity' => 10, 'rate' => 40]]])->assertSessionHasNoErrors();
     $p = Purchase::firstOrFail();
-    $this->post(route('inventory.purchases.receive', $p), ['lines' => [$p->items->first()->id => ['received' => 10]]])->assertSessionHasNoErrors();
+    $this->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [$p->items->first()->id => ['received' => 10]]])->assertSessionHasNoErrors();
 
     $this->actingAs($emp)->get(route('inventory.plans.show', $plan))->assertSee('Everything was received as planned');
     $this->post(route('inventory.plans.close', $plan))->assertSessionHasNoErrors();
@@ -147,7 +152,7 @@ it('surfaces submitted plans to admins on the dashboard, the store inbox and bot
     $this->get(route('inventory.plans.index'))->assertSee('Need onions')->assertSee('Review')->assertSee('data-status="submitted"', false);
     $this->get(route('admin.purchase-plans.index'))->assertSee('Waiting approval')->assertSee('data-k="submitted"', false);
     $this->get(route('admin.purchase-plans.index', ['status' => 'submitted']))->assertSee('Need onions');
-    expect(\App\Models\AppNotification::where('type', 'purchase_plan_submitted')->where('user_id', $admin->id)->exists())->toBeTrue();
+    expect(AppNotification::where('type', 'purchase_plan_submitted')->where('user_id', $admin->id)->exists())->toBeTrue();
 });
 
 it('fills a purchase bought without prices from the rates entered at receipt', function () {
@@ -161,10 +166,10 @@ it('fills a purchase bought without prices from the rates entered at receipt', f
         'lines' => [$ids[$onion->id] => ['quantity' => 2, 'rate' => ''], $ids[$tomato->id] => ['quantity' => 3, 'rate' => '']]])->assertSessionHasNoErrors();
     $p = Purchase::firstOrFail();
     expect((float) $p->grand_total)->toBe(0.0);
-    $this->get(route('inventory.purchases.show', $p))->assertSee('Prices not entered yet')->assertSee('Waiting for the storekeeper');
+    $this->get(route('inventory.purchases.show', $p))->assertSee('Prices not entered yet')->assertSee('Receive goods');   // the buyer may receive it
 
     $l = $p->items->keyBy('inventory_item_id');
-    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['lines' => [
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [
         $l[$onion->id]->id => ['received' => 2, 'rate' => 45], $l[$tomato->id]->id => ['received' => 3, 'rate' => 30],
     ]])->assertSessionHasNoErrors();
     $p->refresh();
@@ -183,8 +188,8 @@ it('requires the billed rate for unpriced lines at receipt, and lets admins pric
         'rate' => 0, 'tax_percent' => 0, 'amount' => 0, 'received_base_quantity' => 0]);
 
     // one-tap "Received as ordered" without a rate is refused; the panel asks for it
-    \Illuminate\Support\Facades\Storage::fake('private');
-    $bill = fn () => \Illuminate\Http\UploadedFile::fake()->create('bill.pdf', 50, 'application/pdf');
+    Storage::fake('private');
+    $bill = fn () => UploadedFile::fake()->create('bill.pdf', 50, 'application/pdf');
     $this->actingAs($store)->get(route('inventory.purchases.show', $p))->assertSee('No price was entered when ordering');
     $this->post(route('inventory.purchases.receive', $p), ['mode' => 'all', 'bill_file' => $bill()])->assertSessionHasErrors("lines.{$line->id}");
     expect($onion->fresh()->current_stock)->toBe(8.0);
@@ -196,8 +201,10 @@ it('requires the billed rate for unpriced lines at receipt, and lets admins pric
         'created_by' => $emp->id, 'subtotal' => 0, 'tax_amount' => 0, 'discount_amount' => 0, 'grand_total' => 0, 'payment_status' => 'unpaid']);
     $ol = $old->items()->create(['inventory_item_id' => $onion->id, 'quantity' => 2, 'unit' => 'kg', 'base_quantity' => 2,
         'rate' => 0, 'tax_percent' => 0, 'amount' => 0, 'received_base_quantity' => 2]);
-    $this->actingAs($emp)->get(route('inventory.purchases.show', $old))->assertDontSee('Enter missing prices');
-    $this->actingAs($emp)->post(route('inventory.purchases.prices', $old), ['rates' => [$ol->id => 45]])->assertForbidden();
+    $other = icUser();   // the buyer may price; other employees may not
+    $this->actingAs($other)->get(route('inventory.purchases.show', $old))->assertForbidden();
+    $this->actingAs($other)->post(route('inventory.purchases.prices', $old), ['rates' => [$ol->id => 45]])->assertForbidden();
+    $this->actingAs($emp)->get(route('inventory.purchases.show', $old))->assertSee('Enter missing prices');
     $this->actingAs($admin)->get(route('inventory.purchases.show', $old))->assertSee('Enter missing prices');
     $avg = (float) $onion->fresh()->average_cost;
     $this->post(route('inventory.purchases.prices', $old), ['rates' => [$ol->id => 45]])->assertSessionHasNoErrors();
@@ -213,8 +220,8 @@ it('lets an admin undo a goods receipt: stock reversed, purchase reopened, recor
         'discount_amount' => 0, 'grand_total' => 100, 'payment_status' => 'unpaid']);
     $line = $p->items()->create(['inventory_item_id' => $onion->id, 'quantity' => 2, 'unit' => 'kg', 'base_quantity' => 2,
         'rate' => 50, 'tax_percent' => 0, 'amount' => 100, 'received_base_quantity' => 0]);
-    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['lines' => [$line->id => ['received' => 2]]])->assertSessionHasNoErrors();
-    $r = \App\Models\GoodsReceipt::firstOrFail();
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [$line->id => ['received' => 2]]])->assertSessionHasNoErrors();
+    $r = GoodsReceipt::firstOrFail();
     expect($onion->fresh()->current_stock)->toBe(2.0)->and($p->fresh()->status)->toBe('received');
 
     $this->actingAs($store)->post(route('inventory.purchases.receipts.undo', [$p, $r]), ['reason' => 'wrong'])->assertForbidden();
@@ -223,14 +230,34 @@ it('lets an admin undo a goods receipt: stock reversed, purchase reopened, recor
 
     expect($onion->fresh()->current_stock)->toBe(0.0)->and($p->fresh()->status)->toBe('approved')
         ->and($line->fresh()->received_base_quantity)->toBe(0.0)->and($r->fresh()->reversed_at)->not->toBeNull()
-        ->and(\App\Models\InventoryTransaction::where('type', 'reversal')->count())->toBe(1);
+        ->and(InventoryTransaction::where('type', 'reversal')->count())->toBe(1);
     $this->get(route('inventory.purchases.show', $p))->assertSee('Undone')->assertSee('Received without checking prices');
     $this->post(route('inventory.purchases.receipts.undo', [$p, $r]), ['reason' => 'again'])->assertSessionHas('error');
 
     // receive again, use some stock, then undo is refused
-    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['lines' => [$line->id => ['received' => 2]]])->assertSessionHasNoErrors();
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [$line->id => ['received' => 2]]])->assertSessionHasNoErrors();
     $onion->update(['current_stock' => 1]);
-    $r2 = \App\Models\GoodsReceipt::latest('id')->first();
+    $r2 = GoodsReceipt::latest('id')->first();
     $this->actingAs($admin)->post(route('inventory.purchases.receipts.undo', [$p, $r2]), ['reason' => 'x again'])->assertSessionHas('error');
     expect($r2->fresh()->reversed_at)->toBeNull();
+});
+
+it('shows on the purchase page what it needs next, payment and bill status, and folds undone receipts', function () {
+    [$emp, $admin, $store, $onion] = pwSetup();
+    $p = Purchase::create(['purchase_date' => now()->toDateString(), 'supplier_name' => 'DP Store', 'status' => 'approved',
+        'created_by' => $emp->id, 'approved_by' => $admin->id, 'approved_at' => now(), 'subtotal' => 100, 'tax_amount' => 0,
+        'discount_amount' => 0, 'grand_total' => 100, 'payment_status' => 'unpaid']);
+    $line = $p->items()->create(['inventory_item_id' => $onion->id, 'quantity' => 2, 'unit' => 'kg', 'base_quantity' => 2,
+        'rate' => 50, 'tax_percent' => 0, 'amount' => 100, 'received_base_quantity' => 0]);
+
+    $this->actingAs($store)->get(route('inventory.purchases.show', $p))->assertSee('data-next', false)
+        ->assertSee('Awaiting goods')->assertSee('Receive goods')->assertSee('id="act-receive"', false)->assertSee('0 / 1 items');
+    $this->actingAs($emp)->get(route('inventory.purchases.show', $p))->assertSee('id="act-receive"', false);   // buyer can receive too
+
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'lines' => [$line->id => ['received' => 2]]]);
+    $this->actingAs($admin)->get(route('inventory.purchases.show', $p))
+        ->assertSee('Goods received — close the purchase')->assertSee('₹100 still to pay')->assertSee('Attached')->assertSee('id="act-close"', false);
+    $r = GoodsReceipt::firstOrFail();
+    $this->post(route('inventory.purchases.receipts.undo', [$p, $r]), ['reason' => 'test undo']);
+    $this->get(route('inventory.purchases.show', $p))->assertSee('undone receipt')->assertSee('test undo');
 });

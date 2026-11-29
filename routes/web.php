@@ -567,6 +567,7 @@ Route::prefix('inventory')->name('inventory.')->middleware(['auth', 'verified'])
     Route::get('purchases/create', [PurchaseController::class, 'create'])->name('purchases.create');
     Route::post('purchases', [PurchaseController::class, 'store'])->name('purchases.store');
     Route::get('purchases/{purchase}', [PurchaseController::class, 'show'])->name('purchases.show');
+    Route::get('purchases/{purchase}/order-pdf', [PurchaseController::class, 'orderPdf'])->middleware('throttle:20,1')->name('purchases.order-pdf');
     Route::get('purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->name('purchases.edit');
     Route::put('purchases/{purchase}', [PurchaseController::class, 'update'])->name('purchases.update');
     Route::post('purchases/{purchase}/submit', [PurchaseController::class, 'submit'])->name('purchases.submit');
@@ -577,6 +578,8 @@ Route::prefix('inventory')->name('inventory.')->middleware(['auth', 'verified'])
     Route::post('purchases/{purchase}/prices', [PurchaseController::class, 'prices'])->middleware('throttle:30,1')->name('purchases.prices');
     Route::post('purchases/{purchase}/receipts/{receipt}/undo', [PurchaseController::class, 'undoReceipt'])->middleware('throttle:20,1')->name('purchases.receipts.undo');
     Route::get('material-requests', [MaterialRequestController::class, 'index'])->name('material-requests.index');
+    Route::get('material-requests/recipe-lines', [MaterialRequestController::class, 'recipeLines'])
+        ->middleware('throttle:120,1')->name('material-requests.recipe-lines');
     Route::get('material-requests/hall-prefill/{booking}', [MaterialRequestController::class, 'hallPrefill'])
         ->middleware('throttle:60,1')->name('material-requests.hall-prefill');
     Route::get('material-requests/create', [MaterialRequestController::class, 'create'])->name('material-requests.create');
@@ -596,6 +599,7 @@ Route::prefix('inventory')->name('inventory.')->middleware(['auth', 'verified'])
 
     Route::get('purchases/{purchase}/receive', [PurchaseController::class, 'receiveForm'])->name('purchases.receive-form');
     Route::post('purchases/{purchase}/receive', [PurchaseController::class, 'receive'])->name('purchases.receive');
+    Route::post('purchases/{purchase}/receive/scan', [PurchaseController::class, 'scanBill'])->middleware('throttle:12,1')->name('purchases.receive-scan');
     Route::get('purchases/{purchase}/receipts/{receipt}/bill', [PurchaseController::class, 'receiptBill'])->name('purchases.receipt-bill');
 });
 

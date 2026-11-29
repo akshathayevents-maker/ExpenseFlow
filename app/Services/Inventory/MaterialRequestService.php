@@ -345,11 +345,7 @@ class MaterialRequestService
             $r = $this->lock($request, ['issued']);
             $items = $r->items()->with('item')->where('line_status', '!=', 'rejected')->get();
             $errors = [];
-            $needsReview = false;
-            $threshold = (float) config('inventory.wastage_review_percent', 10);
-            $overPct = (float) config('inventory.over_standard_review_percent', 15);
             $expected = app(RecipeStandardService::class)->expectedFor($r);
-            $reasons = [];
 
             foreach ($items as $line) {
                 $in = $lines[$line->id] ?? [];
@@ -378,20 +374,6 @@ class MaterialRequestService
 
                     continue;
                 }
-                if (($line->issued_base_quantity ?? 0) > 0 && $wasted / $line->issued_base_quantity * 100 > $threshold) {
-                    $needsReview = true;
-                    $reasons[] = "{$name}: high wastage";
-                }
-                if (abs($unexplained) > 0.0005) {
-                    $needsReview = true;
-                    $reasons[] = "{$name}: {$unexplained} {$line->item->unit} unexplained";
-                }
-                $exp = $expected[$line->inventory_item_id]['qty'] ?? 0;
-                $out = $consumed + $wasted + max(0, $unexplained);
-                if ($exp > 0 && $out > $exp * (1 + $overPct / 100)) {
-                    $needsReview = true;
-                    $reasons[] = "{$name}: used ".round(($out / $exp - 1) * 100)."% more than standard";
-                }
                 $line->update([
                     'consumed_base_quantity' => $consumed,
                     'wasted_base_quantity' => $wasted,
@@ -403,6 +385,9 @@ class MaterialRequestService
             if ($errors) {
                 throw ValidationException::withMessages($errors);
             }
+            // same rules the request page uses to explain the flag
+            $reasons = array_column($this->reviewReasons($r->fresh('items.item'), $expected), 'text');
+            $needsReview = $reasons !== [];
             $r->update([
                 'status' => 'reconciled',
                 'reconciled_by' => $user->id,
@@ -417,6 +402,48 @@ class MaterialRequestService
 
             return $r->fresh('items');
         });
+    }
+
+    /**
+     * Why recorded usage needs an admin's review — one entry per finding, in plain words:
+     *  - wastage above config('inventory.wastage_review_percent') of what was issued
+     *  - quantity not accounted for (issued − returned − used − wasted)
+     *  - more went out than the recipe standard / usual usage plus config('inventory.over_standard_review_percent')
+     *
+     * @return array<int, array{item: string, kind: string, text: string}>
+     */
+    public function reviewReasons(MaterialRequest $r, ?array $expected = null): array
+    {
+        $threshold = (float) config('inventory.wastage_review_percent', 10);
+        $overPct = (float) config('inventory.over_standard_review_percent', 15);
+        $expected ??= app(RecipeStandardService::class)->expectedFor($r);
+        $q = fn ($n) => rtrim(rtrim(number_format((float) $n, 3, '.', ''), '0'), '.') ?: '0';
+        $out = [];
+        foreach ($r->items as $line) {
+            if ($line->line_status === 'rejected' || ! $line->item) {
+                continue;
+            }
+            $name = $line->item->name;
+            $unit = $line->item->unit;
+            $issued = (float) ($line->issued_base_quantity ?? 0);
+            $wasted = (float) $line->wasted_base_quantity;
+            $unexpl = (float) $line->unexplained_base_quantity;
+            if ($issued > 0 && $wasted / $issued * 100 > $threshold) {
+                $out[] = ['item' => $name, 'kind' => 'wastage', 'text' => "{$name}: {$q($wasted)} {$unit} wasted of {$q($issued)} {$unit} issued (".round($wasted / $issued * 100)."%) — above the {$q($threshold)}% limit"
+                    .($line->wastage_reason ? ". Reason given: “{$line->wastage_reason}”" : '')];
+            }
+            if ($unexpl > 0.0005) {
+                $out[] = ['item' => $name, 'kind' => 'unexplained', 'text' => "{$name}: {$q($unexpl)} {$unit} not accounted for"
+                    .($line->variance_reason ? ". Remark: “{$line->variance_reason}”" : '')];
+            }
+            $exp = (float) ($expected[$line->inventory_item_id]['qty'] ?? 0);
+            $used = (float) $line->consumed_base_quantity + $wasted + $unexpl;
+            if ($exp > 0 && $used > $exp * (1 + $overPct / 100)) {
+                $out[] = ['item' => $name, 'kind' => 'over_standard', 'text' => "{$name}: {$q($used)} {$unit} went out vs {$q($exp)} {$unit} expected (".($expected[$line->inventory_item_id]['label'] ?? 'standard').') — '.round(($used / $exp - 1) * 100).'% more than standard'];
+            }
+        }
+
+        return $out;
     }
 
     /** Admin sign-off of exceptional wastage / unexplained variance. */
