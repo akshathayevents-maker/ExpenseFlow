@@ -68,6 +68,7 @@ class AttendanceController extends Controller
             'dayState'     => $dayState,
             'today'      => $today,
             'markableOtherHalf' => $markableOtherHalf,
+            'canUndoToday' => $this->service->canUndoTodaySelfMark($user),
             'todayDate'  => $this->service->today(),
             'todayIsNonWorking' => $this->service->isTodayNonWorking(),
             'todayCategory'     => $this->service->todayCategory(),
@@ -88,6 +89,15 @@ class AttendanceController extends Controller
         $this->service->markPresent(auth()->user(), $period);
 
         return $this->redirectAfterMarking('Attendance marked as Present.');
+    }
+
+    public function undoToday(): RedirectResponse
+    {
+        $removed = $this->service->undoTodaySelfMark(auth()->user());
+
+        return redirect()->route('employee.attendance.index')->with($removed ? 'success' : 'error', $removed
+            ? "Today's mark removed. Mark again when you are ready."
+            : 'Nothing to undo — only your own mark for today can be removed.');
     }
 
     public function markHalfDay(Request $request): RedirectResponse

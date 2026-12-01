@@ -8,6 +8,7 @@ use App\Http\Requests\AttendanceRegularization\RejectAttendanceRegularizationReq
 use App\Models\EmployeeAttendanceRegularization;
 use App\Services\EmployeeAttendanceService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AttendanceRegularizationController extends Controller
@@ -37,5 +38,15 @@ class AttendanceRegularizationController extends Controller
         $this->service->rejectRegularization($regularization, auth()->user(), $request->validated('review_note'));
 
         return back()->with('success', 'Attendance regularization rejected.');
+    }
+
+    public function revoke(Request $request, EmployeeAttendanceRegularization $regularization): RedirectResponse
+    {
+        $this->authorize('revoke', $regularization);
+        $data = $request->validate(['revoke_reason' => ['required', 'string', 'min:5', 'max:500']]);
+
+        $this->service->revokeRegularization($regularization, auth()->user(), $data['revoke_reason']);
+
+        return back()->with('success', 'Correction revoked — the day is back to what it was before.');
     }
 }

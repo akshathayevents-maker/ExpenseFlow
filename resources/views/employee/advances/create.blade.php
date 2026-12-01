@@ -88,6 +88,44 @@
  .av-foot{position:sticky;bottom:0;z-index:5;padding:12px 16px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 16px rgba(0,0,0,.06)}
  .av-foot p{display:none}.av-btn{flex:1}
 }
+@media (min-width:1100px){
+ .ef-form-page.av{max-width:none;width:100%;margin:0}
+ .av .av-grid{grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr);align-items:start}
+ .av .av-side{order:0;position:sticky;top:80px}
+ .av .av-amt input{font-size:2.2rem}
+}
+.av .av-hero{background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)))!important}
+.av-step{display:flex;align-items:center;gap:8px;font-size:.8rem!important}
+.av-step>i{font-style:normal;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--ef-ink);color:var(--ef-gold-hi);font-size:.76rem;letter-spacing:0}
+.av-picks{align-items:center}.av-pk-l{font-size:.8rem;color:var(--ef-muted);font-weight:700;margin-right:2px}
+.av-pick.--max{border-color:var(--ef-gold);color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.av-foot p b{display:inline-flex;width:20px;height:20px;border-radius:50%;align-items:center;justify-content:center;background:var(--ef-ink);color:var(--ef-gold-hi);font-size:.7rem}
+.av-imp{padding:18px;display:flex;flex-direction:column;gap:6px}
+.av-imp small{font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ef-muted);margin-bottom:4px}
+.av-imp-row{display:flex;justify-content:space-between;font-size:.9rem;padding:4px 0}.av-imp-row b{font-variant-numeric:tabular-nums}
+.av-imp-row.--minus{color:var(--ef-danger)}
+.av-imp-row.--tot{border-top:1px solid var(--ef-border);padding-top:8px;font-weight:800}.av-imp-row.--tot b{color:var(--ef-emerald);font-size:1.1rem}
+.av-imp-bar{height:10px;border-radius:5px;background:color-mix(in srgb,var(--ef-emerald) 22%,transparent);overflow:hidden;margin-top:4px}
+.av-imp-bar i{display:block;height:100%;background:var(--ef-gold);transition:width .2s}.av-imp-bar i.--hi{background:var(--ef-danger)}
+.av-imp-msg{margin:4px 0 0;font-size:.8rem;color:var(--ef-muted)}
+.av-tips{padding:14px 18px;border-top:1px solid var(--ef-border);background:var(--ef-bg-subtle);font-size:.84rem}
+.av-tips ul{margin:6px 0 0;padding-left:18px;color:var(--ef-ink-2)}.av-tips .bi{color:var(--ef-gold)}
+.av-live.--warn{color:color-mix(in srgb,var(--ef-danger) 85%,#000);font-weight:700}
+/* v3: premium salary card, form first on phones */
+.av .av-side{order:2}
+.av .av-imp{background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));color:#fff}
+.av .av-imp small{color:var(--ef-gold-hi)}
+.av .av-imp-row{color:rgba(255,255,255,.8)}.av .av-imp-row b{color:#fff}
+.av .av-imp-row.--minus,.av .av-imp-row.--minus b{color:color-mix(in srgb,var(--ef-danger) 55%,#fff)}
+.av .av-imp-row.--tot{border-color:rgba(255,255,255,.15);color:#fff}.av .av-imp-row.--tot b{color:var(--ef-gold-hi);font-size:1.5rem}
+.av .av-imp-bar{background:rgba(255,255,255,.12)}
+.av .av-imp-msg{color:rgba(255,255,255,.7)}
+.av .av-picks{display:flex;flex-wrap:wrap;gap:8px}
+.av .av-pk-l{flex:0 0 100%;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+.av .av-pick{flex:1 1 0;min-width:0;min-height:46px;border-radius:12px;font-size:1rem}
+.av .av-tips ul{list-style:none;padding:0}.av .av-tips li{position:relative;padding-left:16px;margin-top:4px}
+.av .av-tips li::before{content:"";position:absolute;left:2px;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--ef-gold)}
+@media (max-width:1099.98px){.av .av-tips{display:none}}
 </style>
 @endpush
 
@@ -96,7 +134,7 @@
         <a href="{{ route('employee.advances.index') }}" class="ef-back" title="Back to Advances"><i class="bi bi-arrow-left"></i></a>
         <div>
             <h1>Request an advance</h1>
-            <p>Get part of the salary you've already earned this month. It's deducted from your {{ $month }} salary.</p>
+            <p>A small help from salary you've already earned. Whatever you take now is cut from your {{ $month }} salary — so keep it small.</p>
         </div>
     </header>
 
@@ -105,7 +143,7 @@
         <form method="POST" action="{{ route('employee.advances.store') }}" id="advRequestForm" class="av-card">
             @csrf
             <div class="av-body">
-                <label class="av-lbl" for="requested_amount">How much do you need?</label>
+                <label class="av-lbl av-step" for="requested_amount"><i>1</i> Type the amount you need</label>
                 <div class="av-amt @error('requested_amount') --bad @enderror" id="advAmtBox">
                     <span>₹</span>
                     <input type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0"
@@ -116,13 +154,13 @@
                 @error('requested_amount') <div class="av-ferr">{{ $message }}</div> @enderror
                 @if($canRequest)
                     <div class="av-picks" role="group" aria-label="Quick amounts">
-                        @foreach($chips as [$v, $l])<button type="button" class="av-pick" data-amt="{{ $v }}">{{ $money($v) }}<small>{{ $l }}</small></button>@endforeach
+                        <span class="av-pk-l">Most people take:</span>@foreach($chips as [$v, $l])<button type="button" class="av-pick" data-amt="{{ $v }}">{{ $money($v) }}</button>@endforeach
                     </div>
-                    <div class="av-live" id="advLive" aria-live="polite">You can request up to <b>{{ $money($eligibleAmount) }}</b>.</div>
+                    <div class="av-live" id="advLive" aria-live="polite">Take only what you need — it comes out of this month's salary.</div>
                     <div class="adv-live-error" id="advLiveError" hidden>Maximum eligible advance is ₹{{ number_format($eligibleAmount, 2) }}.</div>
                 @endif
 
-                <label class="av-lbl" for="notes" style="margin-top:18px">What is it for? <span style="text-transform:none;letter-spacing:0;font-weight:600">(optional)</span></label>
+                <label class="av-lbl av-step" for="notes" style="margin-top:22px"><i>2</i> Why do you need it? <span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ef-muted)">(optional)</span></label>
                 @if($canRequest)
                     <div class="av-reasons" role="group" aria-label="Common reasons">
                         @foreach(['Medical', 'Family function', 'School fees', 'Rent', 'Travel', 'Emergency'] as $r)<button type="button" class="av-reason" data-reason="{{ $r }}">{{ $r }}</button>@endforeach
@@ -132,40 +170,33 @@
                 @error('notes') <div class="av-ferr">{{ $message }}</div> @enderror
             </div>
             <div class="av-foot">
-                <p><i class="bi bi-shield-check"></i> Goes to admin / manager for approval.</p>
+                <p><i class="bi bi-shield-check"></i> <b>3</b> Send — your manager approves, then it is paid and cut from your {{ $month }} salary.</p>
                 <a href="{{ route('employee.advances.index') }}" class="ef-btn">Cancel</a>
                 <button type="submit" class="av-btn" id="advSubmitBtn" {{ $canRequest ? '' : 'disabled' }}><i class="bi bi-send"></i> Request advance</button>
             </div>
         </form>
 
         {{-- Eligibility --}}
-        <aside class="av-side av-card" aria-label="Advance eligibility">
+        <aside class="av-side av-card" aria-label="What this means for your salary">
             @if(! $eligibility['salary_configured'] || $eligibility['unavailable_reason'])
                 <div class="av-empty"><i class="bi bi-lock"></i><b>Advance not available right now</b><p>{{ $eligibility['unavailable_reason'] }}</p></div>
             @else
-                <div class="av-hero">
-                    <small>You can take up to</small>
-                    <strong>{{ $money($eligibleAmount) }}</strong>
-                    <span>of {{ $money($earned) }} earned so far in {{ $month }}</span>
-                    <div class="av-bar" aria-hidden="true"><i class="--taken" style="width:{{ $pctTaken }}%"></i><i class="--free" style="width:{{ $pctFree }}%"></i></div>
-                    <div class="av-leg"><span><b style="background:var(--ef-amber)"></b>Already taken {{ $money($taken) }}</span><span><b style="background:var(--ef-gold-hi)"></b>Available {{ $money($eligibleAmount) }}</span></div>
+                @php $monthly = (float) ($eligibility['monthly_salary'] ?? 0); @endphp
+                <div class="av-imp">
+                    <small>Your {{ $month }} salary</small>
+                    <div class="av-imp-row"><span>Normal salary</span><b>{{ $money($monthly) }}</b></div>
+                    <div class="av-imp-row --minus"><span>− This advance</span><b id="impAdv">₹0</b></div>
+                    @if($taken > 0)<div class="av-imp-row --minus"><span>− Advances already taken</span><b>{{ $money($taken) }}</b></div>@endif
+                    <div class="av-imp-row --tot"><span>You will get about</span><b id="impLeft">{{ $money($monthly - $taken) }}</b></div>
+                    <div class="av-imp-bar"><i id="impBar" style="width:{{ $monthly > 0 ? min(100, round($taken / $monthly * 100)) : 0 }}%"></i></div>
+                    <p class="av-imp-msg" id="impMsg">Pick an amount to see what is left for the month.</p>
                 </div>
-                @if($eligibleAmount <= 0)
-                    <div class="av-info"><i class="bi bi-info-circle"></i><span>You currently have no advance amount available.</span></div>
-                @endif
-                <details class="av-how">
-                    <summary><i class="bi bi-calculator"></i> How is this worked out? <i class="bi bi-chevron-down"></i></summary>
-                    <div class="av-rows">
-                        <div class="av-row"><span>Payable days so far</span><b>{{ rtrim(rtrim(number_format((float) $eligibility['payable_days'], 1), '0'), '.') ?: '0' }}</b></div>
-                        <div class="av-row"><span>× Daily salary</span><b>₹{{ number_format((float) $eligibility['daily_salary'], 2) }}</b></div>
-                        <div class="av-row"><span>= Earned salary</span><b>₹{{ number_format($earned, 2) }}</b></div>
-                        <div class="av-row --minus"><span>− Previous advances</span><b>₹{{ number_format((float) $eligibility['previous_advances_amount'], 2) }}</b></div>
-                        <div class="av-row --minus"><span>− Outstanding amount</span><b>₹{{ number_format((float) $eligibility['outstanding_amount'], 2) }}</b></div>
-                        <div class="av-row --total"><span>Eligible advance</span><b>₹{{ number_format($eligibleAmount, 2) }}</b></div>
-                    </div>
-                </details>
+                <div class="av-tips">
+                    <b><i class="bi bi-lightbulb"></i> Before you ask</b>
+                    <ul><li>Rent, fees and bills still need money at month end.</li><li>Taking a big advance now means a small salary later.</li><li>Your manager may approve a smaller amount.</li></ul>
+                </div>
                 @if($eligibility['salary_change_during_period'] ?? false)
-                    <div class="av-info"><i class="bi bi-info-circle"></i><span>Salary changed during this pay period. Eligibility is calculated using the salary effective for each period.</span></div>
+                    <div class="av-info"><i class="bi bi-info-circle"></i><span>Salary changed during this pay period.</span></div>
                 @endif
             @endif
         </aside>
@@ -177,13 +208,19 @@
 <script>
 (() => {
     const input = document.getElementById('requested_amount'), box = document.getElementById('advAmtBox'), live = document.getElementById('advLive'), submit = document.getElementById('advSubmitBtn');
-    const max = {{ $eligibleAmount }}, fmt = n => '₹' + Math.round(n).toLocaleString('en-IN');
+    const max = {{ $eligibleAmount }}, monthly = {{ (float) ($eligibility['monthly_salary'] ?? 0) }}, taken = {{ $taken }}, fmt = n => '₹' + Math.round(n).toLocaleString('en-IN');
     function check() {
         const v = parseFloat(input.value), bad = !isNaN(v) && v > max, ok = !isNaN(v) && v > 0 && !bad;
         box.classList.toggle('--bad', bad); live.classList.toggle('--bad', bad);
-        live.innerHTML = bad ? 'That is more than you can take — the maximum is <b>' + fmt(max) + '</b>.'
-            : ok ? '<b>' + fmt(v) + '</b> will be deducted from your {{ $month }} salary · <b>' + fmt(max - v) + '</b> still available after this.'
-            : 'You can request up to <b>' + fmt(max) + '</b>.';
+        const share = monthly > 0 && ok ? v / monthly : 0;
+        live.innerHTML = bad ? 'That is more than allowed right now. Please ask for a smaller amount.'
+            : ok ? (share > 0.3 ? '⚠ That is a big part of your salary — your month-end pay will be low.' : '<b>' + fmt(v) + '</b> cut from {{ $month }} salary → you get about <b>' + fmt(Math.max(0, monthly - taken - v)) + '</b>.')
+            : 'Take only what you need — it comes out of this month\'s salary.';
+        live.classList.toggle('--warn', share > 0.3 && !bad);
+        const ia = document.getElementById('impAdv'), il = document.getElementById('impLeft'), ib = document.getElementById('impBar'), im = document.getElementById('impMsg');
+        if (ia) { const vv = ok ? v : 0, left = monthly - taken - vv, pct = monthly > 0 ? Math.min(100, (taken + vv) / monthly * 100) : 0;
+            ia.textContent = fmt(vv); il.textContent = fmt(Math.max(0, left)); ib.style.width = pct + '%'; ib.classList.toggle('--hi', pct > 30);
+            im.textContent = !ok ? 'Pick an amount to see what is left for the month.' : (pct > 30 ? 'You will have much less salary this month. Are you sure?' : 'Comfortable — most of your salary stays with you.'); }
         document.querySelectorAll('.av-pick').forEach(p => p.classList.toggle('--on', +p.dataset.amt === v));
         submit.disabled = !ok;   // server validation (StoreAdvanceRequest) stays the source of truth
     }
@@ -201,4 +238,5 @@
 @endpush
 @endif
 
+<script>if (matchMedia("(min-width:1100px)").matches) document.querySelectorAll("[data-open-wide]").forEach(d => d.open = true);</script>
 </x-admin-layout>

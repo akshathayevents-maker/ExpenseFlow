@@ -47,8 +47,18 @@ class EmployeeController extends Controller
                               ->where('created_at', '>=', now()->subDays(30))->count(),
         ];
 
+        // Today's attendance (business day) — so the list doubles as a "who is in today" board.
+        $todayStr = app(\App\Services\EmployeeAttendanceService::class)->today()->toDateString();
+        $todayRows = \App\Models\EmployeeAttendance::whereDate('attendance_date', $todayStr)
+            ->whereIn('user_id', User::whereIn('role', ['employee', 'manager'])->where('is_active', true)->pluck('id'))
+            ->pluck('status', 'user_id');
+        $today = $todayRows->all();
+        $stats['present_today'] = $todayRows->filter(fn ($s) => in_array($s, ['present', 'half_day'], true))->count();
+        $stats['leave_today'] = $todayRows->filter(fn ($s) => in_array($s, ['leave', 'half_day_leave'], true))->count();
+        $stats['unmarked_today'] = max(0, $stats['active'] - $todayRows->count());
+
         return view('admin.employees.index',
-            compact('employees', 'search', 'role', 'status', 'stats'));
+            compact('employees', 'search', 'role', 'status', 'stats', 'today'));
     }
 
     public function create(): View

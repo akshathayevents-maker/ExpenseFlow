@@ -63,6 +63,44 @@ a.ed-row:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
  .ed-todo{grid-template-columns:36px minmax(0,1fr) auto;padding:11px 12px}.ed-todo>i{width:36px;height:36px}
  .ed-todo em{padding:6px 10px}
 }
+
+/* ── v2: phone-first, grows into a real desktop dashboard ── */
+.ed{max-width:none;width:100%}
+.ed-hero{background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;border-radius:22px}
+.ed-hi{min-width:0}
+.ed-att{grid-column:2;margin-left:0;justify-content:flex-end}
+.ed-chip.--ok{background:color-mix(in srgb,var(--ef-emerald) 40%,transparent)}
+.ed-k{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ed-kt{padding:12px 14px;border-radius:15px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;text-decoration:none;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ed-kt:hover{background:rgba(255,255,255,.12);color:#fff}
+.ed-kt small{font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.ed-kt strong{font-size:1.7rem;font-weight:850;line-height:1.15;font-variant-numeric:tabular-nums}.ed-kt strong em{font-style:normal;font-size:.85rem;color:rgba(255,255,255,.6)}
+.ed-kt span{font-size:.76rem;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-kt.--gold{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}.ed-kt.--gold small,.ed-kt.--gold span{color:color-mix(in srgb,var(--ef-ink) 70%,transparent)}
+.ed-kt.--bad{border-color:var(--ef-danger);background:color-mix(in srgb,var(--ef-danger) 25%,transparent)}
+.ed-kt.--warn{border-color:var(--ef-gold)}
+.ed-todo[data-tone=info]{--acc:var(--ef-gold)}
+.ed-todo em{color:var(--ef-ink)}.ed-todo:not([data-tone=info]) em{color:#fff}
+.ed-layout{display:grid;gap:14px;grid-template-areas:"todo" "acts" "kit" "wait"}
+.ed-a-todo{grid-area:todo}.ed-a-acts{grid-area:acts}.ed-a-kit{grid-area:kit}.ed-a-wait{grid-area:wait}
+.ed-ah{display:none;margin:0 0 4px;font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ef-muted)}
+.ed-acts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ed-act span{line-height:1.2}
+@media (min-width:768px){.ed-acts{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
+/* desktop: main work on the left, status rail on the right */
+@media (min-width:1100px){
+ .ed-layout{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);grid-template-areas:"todo wait" "kit wait" "acts wait";grid-template-rows:auto auto 1fr;align-items:start}
+ .ed-a-wait{position:sticky;top:80px}
+ .ed-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+ .ed-act{min-height:92px}
+ .ed-ah{display:block;grid-column:1/-1}
+ .ed-todo{padding:14px 18px}.ed-todo b{font-size:1rem}
+}
+@media (min-width:1500px){.ed-layout{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(320px,.9fr);grid-template-areas:"todo kit wait" "acts acts wait";grid-template-rows:auto 1fr}}
+@media (max-width:639.98px){.ed-hero{grid-template-columns:1fr;padding:16px}.ed-att{grid-column:1;justify-content:flex-start}.ed-k{gap:6px}.ed-kt{padding:10px}.ed-kt strong{font-size:1.2rem}.ed-kt span{display:none}}
+.ed-acts .ed-act{width:auto}
+@media (min-width:1100px){.ed .ed-acts{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important}}
+@media (min-width:1100px){.ed .ed-a-acts{display:grid!important;grid-template-columns:repeat(var(--n,5),minmax(0,1fr))!important}}.ed .ed-a-acts .ed-ah{grid-column:1/-1}
 </style>
 @endpush
 
@@ -105,14 +143,18 @@ a.ed-row:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
     $otOn = \App\Models\Setting::get('employee_overtime_requests_enabled', false);
 @endphp
 
+@php
+    $waitN = $waiting->count();
+    $walletCls = $stats['wallet_negative'] ? '--bad' : ($stats['wallet_low'] ? '--warn' : '');
+@endphp
 <div class="ed">
     @if($stats['wallet_negative'])
         <div class="alert alert-danger mb-0"><i class="bi bi-exclamation-circle-fill"></i> Wallet balance is <b>negative (₹{{ number_format($stats['wallet_balance'], 2) }})</b>. Contact admin.</div>
     @endif
 
-    {{-- 1. Today --}}
+    {{-- Today: greeting, attendance, and the 3 numbers that matter --}}
     <section class="ed-hero" aria-label="Today">
-        <div style="min-width:0">
+        <div class="ed-hi">
             <small>{{ $greet }}</small>
             <h1>{{ auth()->user()->name }}</h1>
             <p>{{ now()->format('l, d F Y') }}</p>
@@ -124,75 +166,65 @@ a.ed-row:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
             @endif
             <a href="{{ route('employee.attendance.index') }}" class="ed-link">History →</a>
         </div>
+        <div class="ed-k">
+            <a class="ed-kt {{ $walletCls }}" href="{{ route('employee.wallet.show') }}"><small><i class="bi bi-wallet2"></i> Wallet</small><strong>₹{{ number_format($stats['wallet_balance'], 0) }}</strong>
+                <span>@if($stats['reimbursement_pending'] > 0)₹{{ number_format($stats['reimbursement_pending'], 0) }} to be reimbursed @else{{ $stats['wallet_low'] ? 'Low — ask admin to top up' : 'Available to spend' }}@endif</span></a>
+            <a class="ed-kt" href="{{ route('employee.leave.index') }}"><small><i class="bi bi-airplane"></i> Leave left</small><strong>{{ rtrim(rtrim(number_format($leaveTotal, 1), '0'), '.') ?: '0' }} <em>days</em></strong>
+                <span>@if($upcomingLeave)Next: {{ $upcomingLeave->start_date->format('d M') }}@else{{ collect($leaveBalances)->map(fn ($b) => ($b['name'] ?? $b['leave_type']->name ?? '').' '.rtrim(rtrim(number_format((float) ($b['available'] ?? $b['balance'] ?? 0), 1), '0'), '.'))->filter()->take(2)->join(' · ') }}@endif</span></a>
+            <a class="ed-kt {{ $waitN ? '--gold' : '' }}" href="#ed-wait"><small><i class="bi bi-hourglass-split"></i> Waiting</small><strong>{{ $waitN }}</strong><span>{{ $waitN ? 'for a manager decision' : 'nothing pending' }}</span></a>
+        </div>
     </section>
 
-    <div class="ed-grid">
-        <div class="ed-col">
-            {{-- 2. To do now --}}
-            <section class="ed-card" aria-label="To do">
-                <div class="ed-ch"><i class="bi bi-lightning-charge"></i> To do now @if(count($todo))<b>{{ count($todo) }}</b>@endif</div>
-                @forelse($todo as $t)
-                    <a class="ed-todo" data-tone="{{ $t['tone'] }}" href="{{ $t['url'] }}">
-                        <i class="bi {{ $t['i'] }}"></i>
-                        <span><b>{{ $t['t'] }}</b><small>{{ $t['s'] }}</small></span>
-                        <em>{{ $t['btn'] }}</em>
-                    </a>
-                @empty
-                    <div class="ed-done"><i class="bi bi-check2-circle"></i> All caught up — nothing waiting on you.</div>
-                @endforelse
-            </section>
+    <div class="ed-layout">
+        {{-- To do now --}}
+        <section class="ed-card ed-a-todo" aria-label="To do">
+            <div class="ed-ch"><i class="bi bi-lightning-charge"></i> To do now @if(count($todo))<b>{{ count($todo) }}</b>@endif</div>
+            @forelse($todo as $t)
+                <a class="ed-todo" data-tone="{{ $t['tone'] }}" href="{{ $t['url'] }}">
+                    <i class="bi {{ $t['i'] }}"></i>
+                    <span><b>{{ $t['t'] }}</b><small>{{ $t['s'] }}</small></span>
+                    <em>{{ $t['btn'] }}</em>
+                </a>
+            @empty
+                <div class="ed-done"><i class="bi bi-check2-circle"></i> All caught up — nothing waiting on you.</div>
+            @endforelse
+        </section>
 
-            {{-- 3. Today in the kitchen --}}
-            <section class="ed-card" aria-label="Today in the kitchen">
-                <div class="ed-ch"><i class="bi bi-fire"></i> Today in the kitchen <a href="{{ route('employee.kitchen.schedule') }}">Full schedule →</a></div>
-                @forelse($kitchen as $k)
-                    <div class="ed-row">
-                        <b><span class="ed-tag">{{ $k['k'] }}</span>{{ $k['t'] }}</b>
-                        <small>{{ $k['s'] ?: '—' }}</small>
-                        <span class="--r ed-pax">{{ $k['n'] }}<small>people</small></span>
-                    </div>
-                @empty
-                    <div class="ed-done"><i class="bi bi-cup-hot" style="color:var(--ef-muted)"></i> No hall orders or meal entries today.</div>
-                @endforelse
-            </section>
-        </div>
+        {{-- Quick actions --}}
+        <nav class="ed-acts ed-a-acts" aria-label="Quick actions" style="--n:{{ $otOn ? 6 : 5 }}">
+            <p class="ed-ah">Start something</p>
+            <a class="ed-act" href="{{ route('inventory.material-requests.create') }}"><i class="bi bi-basket"></i><span>Request materials</span></a>
+            <a class="ed-act" href="{{ route('inventory.plans.suggestions') }}"><i class="bi bi-cart-plus"></i><span>Low stock → plan</span></a>
+            <a class="ed-act" href="{{ route('employee.expense-requests.create') }}"><i class="bi bi-receipt"></i><span>Add expense</span></a>
+            <a class="ed-act" href="{{ route('employee.leave.create') }}"><i class="bi bi-calendar-plus"></i><span>Apply leave</span></a>
+            @if($otOn)<a class="ed-act" href="{{ route('employee.overtime.create') }}"><i class="bi bi-clock-history"></i><span>Request OT</span></a>@endif
+            <a class="ed-act" href="{{ route('employee.attendance-regularizations.create') }}"><i class="bi bi-pencil-square"></i><span>Fix attendance</span></a>
+        </nav>
 
-        <div class="ed-col">
-            {{-- 4. Money & leave --}}
-            <section class="ed-card" aria-label="Wallet and leave">
-                <div class="ed-two">
-                    <a class="ed-stat {{ $stats['wallet_negative'] ? '--bad' : ($stats['wallet_low'] ? '--warn' : '') }}" href="{{ route('employee.wallet.show') }}">
-                        <small>Wallet</small><strong>₹{{ number_format($stats['wallet_balance'], 0) }}</strong>
-                        <span>@if($stats['reimbursement_pending'] > 0)₹{{ number_format($stats['reimbursement_pending'], 0) }} to be reimbursed @else{{ $stats['wallet_low'] ? 'Low — ask admin to top up' : 'Available to spend' }}@endif</span>
-                    </a>
-                    <a class="ed-stat" href="{{ route('employee.leave.index') }}">
-                        <small>Leave left</small><strong>{{ rtrim(rtrim(number_format($leaveTotal, 1), '0'), '.') ?: '0' }} <span style="font-size:.8rem">days</span></strong>
-                        <span>@if($upcomingLeave)Next: {{ $upcomingLeave->start_date->format('d M') }} @else{{ collect($leaveBalances)->map(fn ($b) => ($b['name'] ?? $b['leave_type']->name ?? '').' '.rtrim(rtrim(number_format((float) ($b['available'] ?? $b['balance'] ?? 0), 1), '0'), '.'))->filter()->take(2)->join(' · ') }}@endif</span>
-                    </a>
+        {{-- Kitchen --}}
+        <section class="ed-card ed-a-kit" aria-label="Today in the kitchen">
+            <div class="ed-ch"><i class="bi bi-fire"></i> Today in the kitchen <a href="{{ route('employee.kitchen.schedule') }}">Full schedule →</a></div>
+            @forelse($kitchen as $k)
+                <div class="ed-row">
+                    <b><span class="ed-tag">{{ $k['k'] }}</span>{{ $k['t'] }}</b>
+                    <small>{{ $k['s'] ?: '—' }}</small>
+                    <span class="--r ed-pax">{{ $k['n'] }}<small>people</small></span>
                 </div>
-            </section>
+            @empty
+                <div class="ed-done"><i class="bi bi-cup-hot" style="color:var(--ef-muted)"></i> No hall orders or meal entries today.</div>
+            @endforelse
+        </section>
 
-            {{-- 5. Waiting for approval --}}
-            <section class="ed-card" aria-label="Waiting for approval">
-                <div class="ed-ch"><i class="bi bi-hourglass-split"></i> Waiting for approval @if($waiting->count())<b>{{ $waiting->count() }}</b>@endif</div>
-                @forelse($waiting->take(5) as $w)
-                    <a class="ed-row" href="{{ $w['url'] }}"><b>{{ $w['t'] }}</b><small>{{ $w['s'] }}</small><span class="--r"><span class="ed-wait">Pending</span></span></a>
-                @empty
-                    <div class="ed-done"><i class="bi bi-inbox" style="color:var(--ef-muted)"></i> Nothing waiting for a decision.</div>
-                @endforelse
-                @if($waiting->count() > 5)<div class="ed-row" style="justify-content:center"><small>+ {{ $waiting->count() - 5 }} more</small></div>@endif
-            </section>
-        </div>
+        {{-- Waiting --}}
+        <section class="ed-card ed-a-wait" aria-label="Waiting for approval" id="ed-wait">
+            <div class="ed-ch"><i class="bi bi-hourglass-split"></i> Waiting for approval @if($waitN)<b>{{ $waitN }}</b>@endif</div>
+            @forelse($waiting->take(6) as $w)
+                <a class="ed-row" href="{{ $w['url'] }}"><b>{{ $w['t'] }}</b><small>{{ $w['s'] }}</small><span class="--r"><span class="ed-wait">Pending</span></span></a>
+            @empty
+                <div class="ed-done"><i class="bi bi-inbox" style="color:var(--ef-muted)"></i> Nothing waiting for a decision.</div>
+            @endforelse
+            @if($waitN > 6)<div class="ed-row" style="justify-content:center"><small>+ {{ $waitN - 6 }} more</small></div>@endif
+        </section>
     </div>
-
-    {{-- 6. Start something --}}
-    <nav class="ed-acts" aria-label="Quick actions">
-        <a class="ed-act" href="{{ route('inventory.material-requests.create') }}"><i class="bi bi-basket"></i>Request materials</a>
-        <a class="ed-act" href="{{ route('inventory.plans.suggestions') }}"><i class="bi bi-cart-plus"></i>Low stock → plan</a>
-        <a class="ed-act" href="{{ route('employee.expense-requests.create') }}"><i class="bi bi-receipt"></i>Add expense</a>
-        <a class="ed-act" href="{{ route('employee.leave.create') }}"><i class="bi bi-calendar-plus"></i>Apply leave</a>
-        @if($otOn)<a class="ed-act" href="{{ route('employee.overtime.create') }}"><i class="bi bi-clock-history"></i>Request OT</a>@endif
-        <a class="ed-act" href="{{ route('employee.attendance-regularizations.create') }}"><i class="bi bi-pencil-square"></i>Fix attendance</a>
-    </nav>
 </div>
 </x-admin-layout>

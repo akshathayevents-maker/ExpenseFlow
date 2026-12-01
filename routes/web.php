@@ -140,6 +140,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role.ad
     Route::get('attendance-regularizations', [AdminAttendanceRegularizationController::class, 'index'])->name('attendance-regularizations.index');
     Route::patch('attendance-regularizations/{regularization}/approve', [AdminAttendanceRegularizationController::class, 'approve'])->name('attendance-regularizations.approve');
     Route::patch('attendance-regularizations/{regularization}/reject', [AdminAttendanceRegularizationController::class, 'reject'])->name('attendance-regularizations.reject');
+    Route::patch('attendance-regularizations/{regularization}/revoke', [AdminAttendanceRegularizationController::class, 'revoke'])->middleware('throttle:30,1')->name('attendance-regularizations.revoke');
 
     Route::get('advances', [AdminAdvanceController::class, 'index'])->name('advances.index');
     Route::get('advances/{advance}', [AdminAdvanceController::class, 'show'])->name('advances.show');
@@ -296,6 +297,7 @@ Route::prefix('manager')->name('manager.')->middleware(['auth', 'verified', 'rol
     Route::get('attendance-regularizations', [ManagerAttendanceRegularizationController::class, 'index'])->name('attendance-regularizations.index');
     Route::patch('attendance-regularizations/{regularization}/approve', [ManagerAttendanceRegularizationController::class, 'approve'])->name('attendance-regularizations.approve');
     Route::patch('attendance-regularizations/{regularization}/reject', [ManagerAttendanceRegularizationController::class, 'reject'])->name('attendance-regularizations.reject');
+    Route::patch('attendance-regularizations/{regularization}/revoke', [ManagerAttendanceRegularizationController::class, 'revoke'])->middleware('throttle:30,1')->name('attendance-regularizations.revoke');
 
     Route::get('advances', [ManagerAdvanceController::class, 'index'])->name('advances.index');
     Route::get('advances/{advance}', [ManagerAdvanceController::class, 'show'])->name('advances.show');
@@ -323,6 +325,7 @@ Route::prefix('employee')->name('employee.')->middleware(['auth', 'verified', 'a
     Route::get('attendance', [EmployeeAttendanceController::class, 'index'])->name('attendance.index');
     Route::post('attendance/mark-present', [EmployeeAttendanceController::class, 'markPresent'])->name('attendance.mark-present');
     Route::post('attendance/mark-half-day', [EmployeeAttendanceController::class, 'markHalfDay'])->name('attendance.mark-half-day');
+    Route::post('attendance/undo-today', [EmployeeAttendanceController::class, 'undoToday'])->middleware('throttle:10,1')->name('attendance.undo-today');
 
     Route::get('attendance-regularizations/create', [EmployeeAttendanceRegularizationController::class, 'create'])->name('attendance-regularizations.create');
     Route::post('attendance-regularizations', [EmployeeAttendanceRegularizationController::class, 'store'])->name('attendance-regularizations.store');

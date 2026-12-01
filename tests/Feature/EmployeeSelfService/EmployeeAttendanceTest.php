@@ -102,6 +102,7 @@ test('employee cannot edit another employees attendance', function () {
         'employee.attendance.index',
         'employee.attendance.mark-present',
         'employee.attendance.mark-half-day',
+        'employee.attendance.undo-today',   // removes only TODAY's own self-mark (see undo tests)
     ]);
 });
 

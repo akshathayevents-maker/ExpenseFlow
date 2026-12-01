@@ -119,98 +119,82 @@ $roleTones = [
     height: 34px; line-height: 34px; min-width: 34px; padding: 0 9px; text-align: center;
 }
 .ef-emp-pagination .active .page-link { background: var(--ef-ink); border-color: var(--ef-ink); color: #fffdfa; }
+
+/* ── redesign ── */
+.em-hero{border-radius:22px;padding:20px;margin-bottom:14px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));display:flex;flex-direction:column;gap:14px}
+.em-hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.em-hero small{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ef-gold-hi)}
+.em-hero h1{margin:2px 0;font-size:1.6rem;font-weight:850;color:#fff}
+.em-hero p{margin:0;font-size:.82rem;color:rgba(255,255,255,.65)}
+.em-add{display:inline-flex;gap:8px;align-items:center;padding:10px 16px;border-radius:12px;background:var(--ef-gold);color:var(--ef-ink);font-weight:850;text-decoration:none}
+.em-today{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.em-t{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#fff;text-decoration:none;border-top:3px solid var(--c)}
+.em-t strong{display:block;font-size:1.6rem;font-weight:850;line-height:1.1}.em-t span{font-size:.76rem;color:rgba(255,255,255,.7)}
+.em-t.--hot{background:color-mix(in srgb,var(--ef-danger) 22%,transparent);border-color:color-mix(in srgb,var(--ef-danger) 50%,transparent)}
+.em-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.78rem;color:rgba(255,255,255,.65)}
+.em-meta b{color:#fff;font-size:.9rem}.em-meta .--zero{opacity:.5}
+.--ok{--c:var(--ef-emerald)}.--miss{--c:var(--ef-danger)}.--leave{--c:var(--ef-bluegray)}.--half{--c:var(--ef-gold)}.--bad{--c:var(--ef-danger)}.--off{--c:var(--ef-muted)}
+.em-tools{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.em-find{display:flex;align-items:center;gap:10px;margin:0;padding:0 14px;min-height:48px;border-radius:14px;border:1px solid var(--ef-border);background:var(--ef-surface);box-shadow:var(--ef-shadow)}
+.em-find .bi{color:var(--ef-muted)}.em-find input{flex:1;border:0;outline:0;background:transparent;font-size:16px;color:var(--ef-ink);min-width:0}
+.em-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center}
+.em-chips a{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--ef-border);background:var(--ef-surface);font-size:.8rem;font-weight:750;color:var(--ef-ink-2);text-decoration:none}
+.em-chips a.--on{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
+.em-sep{flex:0 0 1px;height:20px;background:var(--ef-border);margin:0 4px}
+.em-row .ef-emp-row-foot{gap:8px;align-items:center}
+.em-av{position:relative}.em-av::after{content:"";position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:var(--c);border:2.5px solid var(--ef-surface)}
+.em-mgr{font-style:normal;font-size:.66rem;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:2px;background:color-mix(in srgb,var(--ef-gold) 18%,transparent);color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.em-st{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800;white-space:nowrap;background:color-mix(in srgb,var(--c) 12%,transparent);color:color-mix(in srgb,var(--c) 80%,#000)}
+.em-st i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.em-ic{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--ef-border);color:var(--ef-ink-2);text-decoration:none}
+.em-ic.--wa{color:var(--ef-emerald)}
+.em-row.--inactive{opacity:.6}
+@media (max-width:639.98px){.em-hero{padding:16px}.em-hero h1{font-size:1.3rem}.em-add{width:100%;justify-content:center}.em-t{padding:10px}.em-t strong{font-size:1.3rem}.em-t span{font-size:.68rem}}
+.em-av{background:var(--ef-ink)!important;color:var(--ef-gold-hi)!important}
+.em-row .dropdown{margin-left:auto}
+.em-row .ef-emp-row-foot .em-ic+.dropdown,.em-row .ef-emp-row-foot .em-st+.dropdown{margin-left:auto}
+@media (min-width:640px){.em-row .dropdown{margin-left:0}}
 </style>
 @endpush
 
-<x-ds.hero eyebrow="Workforce Operations" title="Employees"
-    :meta="[['icon' => 'bi-people', 'text' => 'Manage workforce accounts, roles and access']]">
-    <x-slot:actions>
-        <a href="{{ route('admin.employees.create') }}" class="ef-ds-btn --primary">
-            <i class="bi bi-person-plus"></i> <span>Add Employee</span>
-        </a>
-    </x-slot:actions>
-    <x-slot:mobile_stat>
-        <span class="ef-ds-hero-mstat-val">{{ number_format($stats['total']) }}</span>
-        <span class="ef-ds-hero-mstat-note">total &middot; {{ $stats['active'] }} active &middot; {{ $stats['managers'] }} managers</span>
-    </x-slot:mobile_stat>
-</x-ds.hero>
-
-{{-- ═══ SUMMARY ═══════════════════════════════════════════════════════ --}}
-<div class="ef-ds-kpi-wrap">
-    <div class="ef-ds-kpi-grid" style="--kpi-cols:4">
-        <x-ds.kpi-card icon="bi-people" label="Total Workforce" :value="number_format($stats['total'])" accent="emerald" value-color="c-emerald" />
-        <x-ds.kpi-card icon="bi-person-badge" label="Managers" :value="number_format($stats['managers'])" accent="gold" value-color="c-gold" />
-        <x-ds.kpi-card icon="bi-check-circle" label="Active Staff" :value="number_format($stats['active'])" accent="emerald" value-color="c-emerald" />
-        <x-ds.kpi-card icon="bi-pause-circle" label="Inactive" :value="number_format($stats['inactive'])" accent="muted" value-color="c-muted" />
+@php
+    $qs = fn (array $over) => route('admin.employees.index', array_filter(array_merge(['search' => $search, 'role' => $role, 'status' => $status], $over), fn ($v) => $v !== '' && $v !== null));
+    $todayTone = ['present' => ['Present', 'ok'], 'half_day' => ['Half day', 'half'], 'leave' => ['On leave', 'leave'], 'half_day_leave' => ['Half leave', 'leave'], 'absent' => ['Absent', 'bad']];
+@endphp
+<section class="em-hero">
+    <div class="em-hero-top">
+        <div><small>Workforce Operations</small><h1>Employees</h1><p>{{ now()->format('l, d M') }} · who is in today</p></div>
+        <a href="{{ route('admin.employees.create') }}" class="em-add"><i class="bi bi-person-plus"></i> Add Employee</a>
     </div>
-</div>
-
-{{-- ═══ SEARCH + FILTERS ══════════════════════════════════════════════ --}}
-<div x-data="{
-        search:  @js($search),
-        role:    @js($role),
-        status:  @js($status),
-        open:    false,
-        base:    '{{ route('admin.employees.index') }}',
-        get activeCount() { return [this.role, this.status].filter(Boolean).length; },
-        navigate() {
-            const p = new URLSearchParams();
-            if (this.search.trim()) p.set('search', this.search.trim());
-            if (this.role)          p.set('role', this.role);
-            if (this.status)        p.set('status', this.status);
-            window.location.href = this.base + (p.toString() ? '?' + p.toString() : '');
-        },
-        setRole(v)   { this.role = v;   this.navigate(); },
-        setStatus(v) { this.status = v; this.navigate(); },
-        reset()      { this.search = ''; this.role = ''; this.status = ''; this.navigate(); },
-    }">
-
-    <div class="ef-emp-toolbar-row">
-        <div class="ef-emp-search-wrap">
-            <i class="bi bi-search ef-emp-search-icon"></i>
-            <input type="text" class="ef-input" placeholder="Search employees…"
-                   x-model="search" @keydown.enter="navigate()">
-        </div>
-        <button type="button" class="ef-btn ef-emp-filter-toggle" @click="open = !open" :aria-expanded="open.toString()" aria-controls="empFilterPanel">
-            <i class="bi bi-funnel"></i> Filters
-            <template x-if="activeCount > 0">
-                <span class="ef-emp-filter-badge" x-text="activeCount"></span>
-            </template>
-        </button>
-        <button type="button" class="ef-btn ef-btn-dark" @click="navigate()">
-            <i class="bi bi-search"></i> <span class="d-none d-sm-inline">Search</span>
-        </button>
+    <div class="em-today">
+        <a href="{{ route('admin.attendance.index') }}" class="em-t --ok"><strong>{{ $stats['present_today'] }}</strong><span>Present today</span></a>
+        <a href="{{ route('admin.attendance.index') }}" class="em-t --miss {{ $stats['unmarked_today'] ? '--hot' : '' }}"><strong>{{ $stats['unmarked_today'] }}</strong><span>Not marked yet</span></a>
+        <a href="{{ route('admin.attendance.index') }}" class="em-t --leave"><strong>{{ $stats['leave_today'] }}</strong><span>On leave</span></a>
     </div>
-
-    <div class="ef-emp-filter-panel" id="empFilterPanel" x-show="open" x-cloak x-transition>
-        <div class="ef-emp-filter-section">
-            <div class="ef-emp-filter-label">Role</div>
-            <div class="ef-emp-chips">
-                <button type="button" class="ef-emp-chip-btn" :class="{ '--active': role === '' }" @click="setRole('')">All</button>
-                <button type="button" class="ef-emp-chip-btn" :class="{ '--active': role === 'employee' }" @click="setRole('employee')">Employee</button>
-                <button type="button" class="ef-emp-chip-btn" :class="{ '--active': role === 'manager' }" @click="setRole('manager')">Manager</button>
-            </div>
-        </div>
-        <div class="ef-emp-filter-section">
-            <div class="ef-emp-filter-label">Status</div>
-            <div class="ef-emp-chips">
-                <button type="button" class="ef-emp-chip-btn" :class="{ '--active': status === '' }" @click="setStatus('')">Any</button>
-                <button type="button" class="ef-emp-chip-btn" :class="{ '--active': status === 'active' }" @click="setStatus('active')">Active</button>
-                <button type="button" class="ef-emp-chip-btn" :class="{ '--active': status === 'inactive' }" @click="setStatus('inactive')">Inactive</button>
-            </div>
-        </div>
-        <div class="ef-emp-filter-footer">
-            <button type="button" class="ef-btn" @click="reset()">
-                <i class="bi bi-x-circle"></i> Reset
-            </button>
-        </div>
+    <div class="em-meta">
+        <span><b>{{ $stats['total'] }}</b> Total Workforce</span>
+        <span><b>{{ $stats['managers'] }}</b> Managers</span>
+        <span><b>{{ $stats['active'] }}</b> Active Staff</span>
+        <span class="{{ $stats['inactive'] ? '' : '--zero' }}"><b>{{ $stats['inactive'] }}</b> Inactive</span>
+        @if($stats['recent'])<span><b>{{ $stats['recent'] }}</b> joined in 30 days</span>@endif
     </div>
-</div>
+</section>
+
+<form method="GET" action="{{ route('admin.employees.index') }}" class="em-tools">
+    <label class="em-find"><i class="bi bi-search"></i><input type="search" name="search" value="{{ $search }}" placeholder="Search name, email or phone…" aria-label="Search employees"></label>
+    @if($role)<input type="hidden" name="role" value="{{ $role }}">@endif
+    @if($status)<input type="hidden" name="status" value="{{ $status }}">@endif
+    <nav class="em-chips" aria-label="Filter">
+        @foreach(['' => 'Everyone', 'employee' => 'Employees', 'manager' => 'Managers'] as $v => $l)<a href="{{ $qs(['role' => $v]) }}" class="{{ $role === $v ? '--on' : '' }}">{{ $l }}</a>@endforeach
+        <i class="em-sep"></i>
+        @foreach(['' => 'Any status', 'active' => 'Active', 'inactive' => 'Inactive'] as $v => $l)<a href="{{ $qs(['status' => $v]) }}" class="{{ $status === $v ? '--on' : '' }}">{{ $l }}</a>@endforeach
+    </nav>
+</form>
 
 {{-- ═══ EMPLOYEE DIRECTORY ════════════════════════════════════════════ --}}
 <x-ds.card :no-pad="true">
     <div class="ef-emp-list-head">
-        <span class="ef-emp-list-title">Workforce Directory</span>
+        <span class="ef-emp-list-title">Team</span>
         <span class="ef-emp-list-count">
             {{ $employees->total() }} member{{ $employees->total() != 1 ? 's' : '' }}
         </span>
@@ -224,23 +208,22 @@ $roleTones = [
         $waPhone   = preg_replace('/\D/', '', $employee->phone ?? '');
     @endphp
 
-    <div class="ef-emp-row">
+    @php $tt = $employee->is_active ? ($todayTone[$today[$employee->id] ?? ''] ?? ['Not marked', 'miss']) : ['Inactive', 'off']; @endphp
+    <div class="ef-emp-row em-row {{ $employee->is_active ? '' : '--inactive' }}">
         <a href="{{ route('admin.employees.show', $employee) }}" class="ef-emp-row-main">
-            <div class="ef-emp-avatar">{{ $initials }}</div>
+            <div class="ef-emp-avatar em-av --{{ $tt[1] }}">{{ $initials }}</div>
             <div class="ef-emp-identity">
-                <div class="ef-emp-name">{{ $employee->name }}</div>
-                <div class="ef-emp-email">{{ $employee->email }}</div>
+                <div class="ef-emp-name">{{ $employee->name }} @if($employee->role === 'manager')<em class="em-mgr">Manager</em>@endif</div>
+                <div class="ef-emp-email">{{ $employee->email }}@if($employee->phone) · {{ $employee->phone }}@endif</div>
             </div>
         </a>
 
         <div class="ef-emp-row-foot">
-            <div class="ef-emp-row-chips">
-                <x-premium.chip :tone="$tone">{{ ucfirst($employee->role) }}</x-premium.chip>
-                <x-premium.chip :tone="$employee->is_active ? 'emerald' : 'neutral'">
-                    {{ $employee->is_active ? 'Active' : 'Inactive' }}
-                </x-premium.chip>
-            </div>
-
+            <span class="em-st --{{ $tt[1] }}"><i></i>{{ $tt[0] }}</span>
+            @if($employee->phone)
+                <a href="tel:{{ $employee->phone }}" class="em-ic" aria-label="Call {{ $employee->name }}"><i class="bi bi-telephone"></i></a>
+                @if($waPhone)<a href="https://wa.me/{{ strlen($waPhone) === 10 ? '91'.$waPhone : $waPhone }}" target="_blank" rel="noopener" class="em-ic --wa" aria-label="WhatsApp {{ $employee->name }}"><i class="bi bi-whatsapp"></i></a>@endif
+            @endif
             <div class="dropdown">
                 <button class="ef-emp-more-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions for {{ $employee->name }}" title="More actions">
                     <i class="bi bi-three-dots"></i>
@@ -373,8 +356,5 @@ $roleTones = [
 @endif
 @endforeach
 
-@push('scripts')
-<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-@endpush
 
 </x-admin-layout>

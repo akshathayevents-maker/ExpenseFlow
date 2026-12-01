@@ -46,4 +46,12 @@ class EmployeeAttendanceRegularizationPolicy
             && $regularization->isPending()
             && $user->id !== $regularization->user_id;
     }
+
+    // Take back an approved correction (approved by mistake). Same people who may approve; never your own.
+    public function revoke(User $user, EmployeeAttendanceRegularization $regularization): bool
+    {
+        return ($user->isAdmin() || $user->isManager())
+            && $regularization->isApproved()
+            && $user->id !== $regularization->user_id;
+    }
 }

@@ -791,6 +791,60 @@ class EmployeeAttendanceService
         });
     }
 
+    /**
+     * "Marked by mistake" — the employee removes TODAY's own self-mark (full-day row and/or
+     * self-marked half segments). Only same-day, only rows the employee wrote themselves
+     * (source=self, never corrected); leave/regularization/admin rows are never touched.
+     * Returns how many records were removed.
+     */
+    public function undoTodaySelfMark(User $user): int
+    {
+        $dateStr = $this->today()->toDateString();
+
+        return DB::transaction(function () use ($user, $dateStr) {
+            $rows = EmployeeAttendance::where('user_id', $user->id)->whereDate('attendance_date', $dateStr)
+                ->where('source', 'self')->whereNull('corrected_by')->lockForUpdate()->get();
+            $segs = EmployeeAttendanceSegment::where('user_id', $user->id)->whereDate('attendance_date', $dateStr)
+                ->where('source', 'self')->lockForUpdate()->get();
+            foreach ($rows as $r) {
+                $this->auditLogService->log('unmarked', 'employee_attendance', $r->id, $user->name, ['status' => $r->status, 'date' => $dateStr], ['status' => null]);
+                $r->delete();
+            }
+            foreach ($segs as $g) {
+                $this->auditLogService->log('unmarked', 'employee_attendance_segment', $g->id, $user->name, ['status' => $g->status, 'period' => $g->period, 'date' => $dateStr], ['status' => null]);
+                $g->delete();
+            }
+
+            return $rows->count() + $segs->count();
+        });
+    }
+
+    /** True when today has a self-mark the employee may still undo. */
+    public function canUndoTodaySelfMark(User $user): bool
+    {
+        $dateStr = $this->today()->toDateString();
+
+        return EmployeeAttendance::where('user_id', $user->id)->whereDate('attendance_date', $dateStr)->where('source', 'self')->whereNull('corrected_by')->exists()
+            || EmployeeAttendanceSegment::where('user_id', $user->id)->whereDate('attendance_date', $dateStr)->where('source', 'self')->exists();
+    }
+
+    /**
+     * Admin/manager takes back an APPROVED correction (approved by mistake). Reuses
+     * cancelRegularization()'s reversal (attendance restored to its previous state), then records who and why.
+     */
+    public function revokeRegularization(EmployeeAttendanceRegularization $regularization, User $actor, string $reason): void
+    {
+        DB::transaction(function () use ($regularization, $actor, $reason) {
+            $this->cancelRegularization($regularization, $actor);
+            $regularization->refresh()->forceFill([
+                'review_note' => trim('Revoked by '.$actor->name.': '.$reason),
+            ])->save();
+            $this->auditLogService->log('revoked', 'employee_attendance_regularization', $regularization->id, $regularization->user->name, ['request_status' => 'approved'], [
+                'request_status' => 'cancelled', 'reason' => $reason, 'actor_id' => $actor->id,
+            ]);
+        });
+    }
+
     public function listRegularizationsForEmployee(User $user): Collection
     {
         return EmployeeAttendanceRegularization::where('user_id', $user->id)

@@ -61,8 +61,9 @@ test('the search input is present and wired to the index route', function () {
     $response = $this->actingAs($admin)->get(route('admin.employees.index'));
     $html = $response->getContent();
 
-    expect($html)->toContain('placeholder="Search employees…"');
-    expect($html)->toContain("base:    '" . route('admin.employees.index') . "'");
+    expect($html)->toContain('placeholder="Search name, email or phone…"');
+    expect($html)->toContain('<form method="GET" action="' . route('admin.employees.index') . '" class="em-tools">');
+    expect($html)->toContain('name="search"');
 });
 
 test('reset clears filters back to the full list', function () {
@@ -120,14 +121,13 @@ test('summary tiles show total, managers, active and inactive counts', function 
     $response->assertSee('Inactive');
 });
 
-test('page reuses the shared kpi-card and hero components instead of the old bespoke hero/kpi CSS', function () {
+test('header shows today\'s team picture and the workforce counts, not the old bespoke hero/kpi CSS', function () {
     $admin = User::factory()->create(['role' => 'admin']);
 
     $response = $this->actingAs($admin)->get(route('admin.employees.index'));
     $html = $response->getContent();
 
-    expect($html)->toContain('ef-ds-hero');
-    expect($html)->toContain('ef-ds-kpi-grid');
+    expect($html)->toContain('Present today')->toContain('Not marked yet')->toContain('On leave');
     expect($html)->not->toContain('ef-emp-hero');
     expect($html)->not->toContain('ef-emp-stats');
 });

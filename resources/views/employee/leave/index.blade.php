@@ -1,223 +1,121 @@
 <x-admin-layout title="Leave">
-
-<div class="lv-akshathay">
-
-<x-ds.hero eyebrow="Employee Self-Service" title="Leave"
-    :meta="[['icon' => 'bi-calendar-minus', 'text' => 'Track your leave requests']]">
-    <x-slot:actions>
-        <a href="{{ route('employee.leave.create') }}" class="ef-ds-btn --primary lv-apply-btn">
-            <i class="bi bi-plus-lg"></i> <span>Apply Leave</span>
-        </a>
-    </x-slot:actions>
-</x-ds.hero>
-
 @php
-$statusChips = [
-    'pending'   => ['bg' => 'rgba(180,83,9,.13)',  'color' => '#B45309'],
-    'approved'  => ['bg' => 'rgba(21,128,61,.12)', 'color' => '#15803D'],
-    'rejected'  => ['bg' => 'rgba(185,28,28,.12)', 'color' => '#B91C1C'],
-    'cancelled' => ['bg' => 'rgba(100,116,139,.12)','color' => '#334155'],
-];
+    $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 1), '0'), '.') ?: '0';
+    $today = today();
+    $totalAvail = collect($balances)->sum('available');
+    $waitingList = $requests->where('status', 'pending')->sortBy('start_date')->values();
+    $upcoming = $requests->filter(fn ($r) => $r->status === 'approved' && $r->end_date->gte($today))->sortBy('start_date')->values();
+    $past = $requests->reject(fn ($r) => $r->status === 'pending' || $upcoming->contains('id', $r->id))->values();
+    $next = $upcoming->first() ?? $waitingList->first(fn ($r) => $r->end_date->gte($today));
+    $chip = ['pending' => ['Waiting', 'wait'], 'approved' => ['Approved', 'ok'], 'rejected' => ['Rejected', 'bad'], 'cancelled' => ['Cancelled', 'off']];
 @endphp
-
 @push('styles')
 <style>
-    /* Page-scoped Akshathay teal palette — scoped to this page only
-       (mirrors the login layout's page-local wrapper convention),
-       not a global :root/app-wide rebrand. */
-    .lv-akshathay {
-        --lv-primary: #0F766E;
-        --lv-primary-hover: #0D5F59;
-        --lv-accent: #14B8A6;
-        --lv-dark: #0F172A;
-        --lv-page-bg: #F6F7F5;
-        --lv-card-bg: #FFFFFF;
-        --lv-text: #111827;
-        --lv-text-secondary: #64748B;
-        --lv-border: #E5E7EB;
-        --lv-divider: #EEF0ED;
-        --lv-success: #15803D;
-        --lv-warning: #B45309;
-        --lv-danger: #B91C1C;
-    }
-
-    /* Card system — override the shared .ef-ds-card look within this page only */
-    .lv-akshathay .ef-ds-card {
-        background: var(--lv-card-bg);
-        border: 1px solid var(--lv-border);
-        border-radius: 14px;
-        box-shadow: 0 1px 2px rgba(15,23,42,.04);
-    }
-    .lv-akshathay .ef-ds-card + .ef-ds-card,
-    .lv-akshathay .lv-card-gap { margin-top: 16px; }
-    .lv-akshathay .ef-ds-card-head {
-        padding: 14px 16px 12px;
-        border-bottom: 1px solid var(--lv-divider);
-    }
-    .lv-akshathay .ef-ds-card-title {
-        font-size: .82rem;
-        font-weight: 700;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        color: var(--lv-text);
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-    }
-    .lv-akshathay .ef-ds-card-title::before {
-        content: '';
-        width: 6px; height: 6px;
-        border-radius: 50%;
-        background: var(--lv-accent);
-        flex-shrink: 0;
-    }
-    .lv-akshathay .ef-ds-card-body { padding: 16px; }
-
-    .lv-apply-btn { background: var(--lv-primary) !important; border-color: var(--lv-primary) !important; }
-    .lv-apply-btn:hover { background: var(--lv-primary-hover) !important; border-color: var(--lv-primary-hover) !important; }
-
-    .lv-summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    .lv-summary-tile { text-align: center; padding: 4px 2px; }
-    .lv-summary-val { font-size: 1.35rem; font-weight: 700; color: var(--lv-text); line-height: 1.15; }
-    .lv-summary-lbl { font-size: .68rem; font-weight: 600; color: var(--lv-text-secondary); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
-    .lv-summary-tile.is-pending .lv-summary-val,
-    .lv-summary-tile.is-pending .lv-summary-lbl { color: var(--lv-warning); }
-    .lv-summary-tile.is-approved .lv-summary-val,
-    .lv-summary-tile.is-approved .lv-summary-lbl { color: var(--lv-success); }
-    .lv-summary-tile.is-rejected .lv-summary-val,
-    .lv-summary-tile.is-rejected .lv-summary-lbl { color: var(--lv-danger); }
-
-    .lv-list { display: flex; flex-direction: column; }
-    .lv-row {
-        display: flex; flex-direction: column; gap: 8px;
-        padding: 12px 4px;
-        border-top: 1px solid var(--lv-divider);
-        text-decoration: none; color: inherit;
-        transition: background .12s;
-        margin: 0 -4px;
-        padding-left: 4px; padding-right: 4px;
-        border-radius: 8px;
-    }
-    .lv-row:first-child { border-top: none; }
-    .lv-row:hover { background: #F6F7F5; }
-    .lv-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
-    .lv-row-title { font-weight: 700; font-size: .96rem; overflow-wrap: anywhere; color: var(--lv-text); }
-    .lv-row-meta { color: var(--lv-text-secondary); font-size: .8rem; font-weight: 500; margin-top: 2px; }
-    @media (min-width: 576px) {
-        .lv-row { flex-direction: row; align-items: center; }
-        .lv-row-top { flex: 1; }
-    }
-
-    .lv-bal-list { display: flex; flex-direction: column; }
-    .lv-bal-row { padding: 12px 0; border-top: 1px solid var(--lv-divider); }
-    .lv-bal-row:first-child { padding-top: 0; border-top: none; }
-    .lv-bal-name { font-weight: 700; margin-bottom: 8px; color: var(--lv-text); font-size: .95rem; }
-    .lv-bal-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .lv-bal-tile { text-align: center; }
-    .lv-bal-tile-val { font-size: .98rem; font-weight: 700; color: var(--lv-text); }
-    .lv-bal-tile-lbl { font-size: .62rem; font-weight: 600; color: var(--lv-text-secondary); text-transform: uppercase; letter-spacing: .04em; margin-top: 2px; }
-    .lv-bal-tile.is-available .lv-bal-tile-val { color: var(--lv-primary); font-weight: 800; font-size: 1.05rem; }
-
-    .lv-pill {
-        display: inline-flex; align-items: center; border-radius: 999px;
-        font-size: .7rem; font-weight: 700; padding: 4px 11px;
-        text-transform: capitalize; white-space: nowrap;
-    }
-
-    .lv-empty { text-align: center; padding: 40px 16px; color: var(--lv-text-secondary); }
+.lv2{max-width:1240px;margin:0 auto;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.lv2-main,.lv2-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.lv2-hero{order:-2}.lv2-side{order:-1}
+@media (min-width:1100px){.lv2{grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);align-items:start}.lv2 .lv2-hero{grid-column:1/-1;flex-direction:row;align-items:center;gap:20px}.lv2 .lv2-hero>div:first-child{flex:1}.lv2 .lv2-next{flex:1}.lv2 .lv2-apply{padding:0 28px}.lv2-side{order:0;position:sticky;top:80px}.lv2-side .lv2-bals{grid-template-columns:1fr}}
+.lv2-hero{border-radius:22px;padding:20px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));display:flex;flex-direction:column;gap:14px}
+.lv2-hero small{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ef-gold-hi)}
+.lv2-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.lv2-big strong{font-size:2.6rem;font-weight:850;line-height:1}.lv2-big span{font-size:.95rem;color:rgba(255,255,255,.75)}
+.lv2-next{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:13px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:.86rem;color:#fff;text-decoration:none}
+.lv2-next .bi{color:var(--ef-gold-hi);font-size:1.1rem}.lv2-next span{flex:1}
+.lv2-apply{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;background:var(--ef-gold);color:var(--ef-ink);font-weight:850;font-size:1rem;text-decoration:none}
+.lv2-h{margin:6px 0 -4px;font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ef-muted)}
+.lv2-bals{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.lv2-bal{border:1px solid var(--ef-border);border-radius:18px;background:var(--ef-surface);box-shadow:var(--ef-shadow);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.lv2-bal-t{display:flex;align-items:center;gap:8px}.lv2-bal-t b{flex:1;font-size:.95rem}
+.lv2-unpaid{font-size:.66rem;font-weight:800;padding:2px 7px;border-radius:999px;background:var(--ef-bg-subtle);color:var(--ef-muted)}
+.lv2-av{display:flex;align-items:baseline;gap:6px}
+.lv2-av strong{font-size:2.1rem;font-weight:850;line-height:1;color:var(--ef-emerald);font-variant-numeric:tabular-nums}
+.lv2-av strong.--zero{color:var(--ef-danger)}
+.lv2-av span{font-size:.84rem;color:var(--ef-muted);font-weight:700}
+.lv2-bar{display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--ef-bg-subtle);gap:2px}
+.lv2-bar i{display:block}.lv2-bar .u{background:var(--ef-ink-2)}.lv2-bar .p{background:var(--ef-gold)}.lv2-bar .a{background:var(--ef-emerald)}
+.lv2-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.74rem;color:var(--ef-muted)}
+.lv2-legend span{display:inline-flex;align-items:center;gap:5px}.lv2-legend i{width:8px;height:8px;border-radius:2px}
+.lv2-legend b{color:var(--ef-ink)}
+.lv2-list{border:1px solid var(--ef-border);border-radius:18px;background:var(--ef-surface);overflow:hidden}
+.lv2-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--ef-border);text-decoration:none;color:var(--ef-ink)}
+.lv2-row:first-child{border-top:0}.lv2-row:hover{background:var(--ef-bg-subtle)}
+.lv2-date{width:52px;height:52px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--ef-bg-subtle);line-height:1.05}
+.lv2-date b{font-size:1.2rem}.lv2-date small{font-size:.62rem;font-weight:800;text-transform:uppercase;color:var(--ef-muted)}
+.lv2-row.--up .lv2-date{background:var(--ef-ink);color:var(--ef-gold-hi)}.lv2-row.--up .lv2-date small{color:rgba(255,255,255,.6)}
+.lv2-row b.t{display:block;font-size:.92rem}.lv2-row small.m{display:block;font-size:.76rem;color:var(--ef-muted)}
+.lv2-tag{font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:999px;margin-left:4px;background:color-mix(in srgb,var(--ef-gold) 18%,transparent);color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.lv2-tag.--lop{background:color-mix(in srgb,var(--ef-danger) 12%,transparent);color:var(--ef-danger)}
+.lv2-st{font-size:.72rem;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.lv2-st.--wait{background:color-mix(in srgb,var(--ef-gold) 18%,transparent);color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.lv2-st.--ok{background:color-mix(in srgb,var(--ef-emerald) 13%,transparent);color:var(--ef-emerald)}
+.lv2-st.--bad{background:color-mix(in srgb,var(--ef-danger) 12%,transparent);color:var(--ef-danger)}
+.lv2-st.--off{background:var(--ef-bg-subtle);color:var(--ef-muted)}
+.lv2-row.--dim{opacity:.7}
+.lv2-empty{padding:28px 16px;text-align:center;color:var(--ef-muted);border:1px dashed var(--ef-border);border-radius:18px}
+@media (max-width:639.98px){.lv2-hero{padding:16px}.lv2-big strong{font-size:2.2rem}.lv2-row{grid-template-columns:46px minmax(0,1fr) auto;gap:10px}.lv2-date{width:46px;height:46px}}
 </style>
 @endpush
 
-<x-ds.card title="Summary">
-    <div class="lv-summary-grid">
-        <div class="lv-summary-tile is-pending">
-            <div class="lv-summary-val">{{ $summary['pending'] }}</div>
-            <div class="lv-summary-lbl">Pending</div>
-        </div>
-        <div class="lv-summary-tile is-approved">
-            <div class="lv-summary-val">{{ $summary['approved'] }}</div>
-            <div class="lv-summary-lbl">Approved</div>
-        </div>
-        <div class="lv-summary-tile is-rejected">
-            <div class="lv-summary-val">{{ $summary['rejected'] }}</div>
-            <div class="lv-summary-lbl">Rejected</div>
-        </div>
-    </div>
-</x-ds.card>
+<div class="lv2">
+    <section class="lv2-hero">
+        <div><small>My Leave</small>
+            <div class="lv2-big"><strong>{{ $fmt($totalAvail) }}</strong><span>{{ (float) $totalAvail == 1 ? 'day' : 'days' }} of leave you can still take</span></div></div>
+        @if($next)
+            <a href="{{ route('employee.leave.show', $next) }}" class="lv2-next"><i class="bi bi-calendar-event"></i>
+                <span>Next: <b>{{ $next->leaveType->name ?? 'Leave' }}</b> on {{ $next->start_date->format('D d M') }}@unless($next->start_date->equalTo($next->end_date)) → {{ $next->end_date->format('D d M') }}@endunless</span>
+                <span class="lv2-st --{{ $chip[$next->status][1] }}" style="flex:0 0 auto">{{ $chip[$next->status][0] }}</span></a>
+        @endif
+        <a href="{{ route('employee.leave.create') }}" class="lv2-apply"><i class="bi bi-calendar-plus"></i> Apply Leave</a>
+    </section>
 
-<div class="lv-card-gap">
-<x-ds.card title="My Leave Balances">
-    @if(empty($balances))
-        <div class="lv-empty">
-            No active leave types configured yet.
+
+    <div class="lv2-main">
+    @if($waitingList->isNotEmpty())
+        <p class="lv2-h">Waiting for approval</p>
+        <div class="lv2-list">
+            @foreach($waitingList as $r) @include('employee.leave._row', ['r' => $r, 'up' => $r->end_date->gte($today)]) @endforeach
         </div>
+    @endif
+
+    <p class="lv2-h">Coming up — approved</p>
+    @if($upcoming->isEmpty())
+        <div class="lv2-empty"><i class="bi bi-sun" style="font-size:1.4rem;display:block;margin-bottom:4px;color:var(--ef-gold)"></i>No approved leave ahead. Tap <b>Apply Leave</b> to ask for days off.</div>
     @else
-        <div class="lv-bal-list">
+        <div class="lv2-list">
+            @foreach($upcoming as $r) @include('employee.leave._row', ['r' => $r, 'up' => true]) @endforeach
+        </div>
+    @endif
+
+    @if($past->isNotEmpty())
+        <p class="lv2-h">My leave requests — earlier</p>
+        <div class="lv2-list">
+            @foreach($past as $r) @include('employee.leave._row', ['r' => $r, 'up' => false]) @endforeach
+        </div>
+    @endif
+    </div>
+    <aside class="lv2-side">
+    @if(! empty($balances))
+        <p class="lv2-h">Balance by type</p>
+        <div class="lv2-bals">
             @foreach($balances as $row)
-                <div class="lv-bal-row">
-                    <div class="lv-bal-name">{{ $row['leave_type']->name }}</div>
-                    <div class="lv-bal-tiles">
-                        <div class="lv-bal-tile">
-                            <div class="lv-bal-tile-val">{{ rtrim(rtrim(number_format($row['allocated'], 1), '0'), '.') }}</div>
-                            <div class="lv-bal-tile-lbl">Allocated</div>
-                        </div>
-                        <div class="lv-bal-tile">
-                            <div class="lv-bal-tile-val">{{ rtrim(rtrim(number_format($row['used'], 1), '0'), '.') }}</div>
-                            <div class="lv-bal-tile-lbl">Used</div>
-                        </div>
-                        <div class="lv-bal-tile">
-                            <div class="lv-bal-tile-val">{{ rtrim(rtrim(number_format($row['pending'], 1), '0'), '.') }}</div>
-                            <div class="lv-bal-tile-lbl">Pending</div>
-                        </div>
-                        <div class="lv-bal-tile is-available">
-                            <div class="lv-bal-tile-val">{{ rtrim(rtrim(number_format($row['available'], 1), '0'), '.') }}</div>
-                            <div class="lv-bal-tile-lbl">Available</div>
-                        </div>
+                @php $al = (float) $row['allocated']; $u = (float) $row['used']; $p = (float) $row['pending']; $a = (float) $row['available']; $base = max($al, $u + $p + $a, 0.0001); @endphp
+                <div class="lv2-bal">
+                    <div class="lv2-bal-t"><b>{{ $row['leave_type']->name }}</b>@if(! $row['leave_type']->is_paid)<span class="lv2-unpaid">Unpaid</span>@endif</div>
+                    <div class="lv2-av"><strong class="{{ $a <= 0 ? '--zero' : '' }}">{{ $fmt($a) }}</strong><span>left{{ $al > 0 ? ' of '.$fmt($al) : '' }}</span></div>
+                    <div class="lv2-bar" aria-hidden="true">
+                        @if($u > 0)<i class="u" style="flex:{{ $u / $base }}"></i>@endif
+                        @if($p > 0)<i class="p" style="flex:{{ $p / $base }}"></i>@endif
+                        @if($a > 0)<i class="a" style="flex:{{ $a / $base }}"></i>@endif
+                    </div>
+                    <div class="lv2-legend">
+                        <span><i style="background:var(--ef-ink-2)"></i>Used <b>{{ $fmt($u) }}</b></span>
+                        <span><i style="background:var(--ef-gold)"></i>Waiting <b>{{ $fmt($p) }}</b></span>
+                        <span>Given <b>{{ $fmt($al) }}</b></span>
                     </div>
                 </div>
             @endforeach
         </div>
     @endif
-</x-ds.card>
+    </aside>
 </div>
-
-<div class="lv-card-gap">
-<x-ds.card title="My Leave Requests">
-    <div class="lv-list">
-        @forelse($requests as $leaveRequest)
-            @php $chip = $statusChips[$leaveRequest->status] ?? $statusChips['pending']; @endphp
-            <a href="{{ route('employee.leave.show', $leaveRequest) }}" class="lv-row">
-                <div class="lv-row-top">
-                    <div>
-                        <div class="lv-row-title">{{ $leaveRequest->leaveType->name ?? 'Leave' }}</div>
-                        <div class="lv-row-meta">
-                            {{ $leaveRequest->start_date->format('d M Y') }}
-                            @if(!$leaveRequest->start_date->equalTo($leaveRequest->end_date))
-                                &ndash; {{ $leaveRequest->end_date->format('d M Y') }}
-                            @endif
-                            &middot; {{ rtrim(rtrim(number_format((float) $leaveRequest->days_requested, 1), '0'), '.') }} day(s)
-                        </div>
-                    </div>
-                    <span class="lv-pill" style="background:{{ $chip['bg'] }};color:{{ $chip['color'] }}">
-                        {{ $leaveRequest->status }}
-                    </span>
-                </div>
-            </a>
-        @empty
-            <div class="lv-empty">
-                <i class="bi bi-calendar-minus" style="font-size:1.5rem;display:block;margin-bottom:8px"></i>
-                No leave requests yet.
-                <div style="margin-top:12px">
-                    <a href="{{ route('employee.leave.create') }}" class="ef-btn ef-btn-dark lv-apply-btn">
-                        <i class="bi bi-plus-lg"></i> Apply Leave
-                    </a>
-                </div>
-            </div>
-        @endforelse
-    </div>
-</x-ds.card>
-</div>
-
-</div>
-
 </x-admin-layout>

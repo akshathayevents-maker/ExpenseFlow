@@ -499,6 +499,12 @@ used+wasted+unexplained > expected × (1 + `inventory.over_standard_review_perce
 Attendance (`EmployeeAttendanceService`, 974 lines, the largest service), regularizations, leave (`LeaveService`, `LeaveAllocationService`, `LeaveBalanceService`, `LeavePolicyAssignmentService`), overtime (`OvertimeService`, `OvertimeCalculationService`),
 salary (`EmployeeSalaryService`), payroll views (`MonthlyPayableService`, `PayableDaysCalculator`), advances (`EmployeeAdvanceService`, `AdvanceEligibilityService`). Rules in §13.
 
+**Undoing mistakes (2026-12-01, VERIFIED-TEST `AttendanceUndoRevokeTest`):**
+- *Marked by mistake today* — employee `POST employee.attendance.undo-today` (throttle 10/min) → `undoTodaySelfMark()` deletes only today's own `source=self`, uncorrected row/segments (audited `unmarked`); past days and leave/admin/approval rows are never touched.
+- *Wrong past day* — regularization; `requestableStatuses()` is now `present|half_day|absent` (`absent` = "I did not work", e.g. marked present by mistake). Half day requires `half_day_period` (the page's fix form now sends it).
+- *Correction was wrong* — employee cancels it (pending → withdrawn; approved → `cancelRegularization()` restores `previous_status` or deletes the created row). Admin/manager `PATCH {admin|manager}.attendance-regularizations.revoke` (policy `revoke`: approved only, never own; reason ≥5 chars; throttle 30/min) → `revokeRegularization()` = same reversal + `review_note "Revoked by …"` + audit `revoked`.
+- No payroll lock exists: revoking/undoing changes payable days of an already-paid month too (REQUIRES-PRODUCTION-VERIFICATION of how payroll handles that).
+
 ### 7.11 Cross-cutting
 `AuditLogService::log()` (→ `audit_logs`), `NotificationService::send/sendToAdmins/sendToManagers` (→ `app_notifications`), `Setting::get/set` (key/value table), `admin.analytics.*`, `admin.reports.*`, `admin.audit-logs.index`, `admin.settings.*`.
 

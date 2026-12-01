@@ -49,10 +49,11 @@ class EmployeeAttendanceRegularization extends Model
     // The only statuses an employee may request via regularization — a
     // deliberate subset of EmployeeAttendance::statuses(): leave/half_day_leave
     // must go through LeaveRequest, holiday/weekly_off are system-derived,
-    // and absent has no legitimate self-correction use case.
+    // absent: the employee marked present by mistake (or a correction set the
+    // day wrongly) and did not actually work — they ask for it to be removed.
     public static function requestableStatuses(): array
     {
-        return ['present', 'half_day'];
+        return ['present', 'half_day', 'absent'];
     }
 
     public static function statuses(): array
