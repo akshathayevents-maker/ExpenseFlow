@@ -5,8 +5,8 @@
     </div>
     @endif
 
-    <h5 class="fw-bold mb-1">Sign In</h5>
-    <p class="text-muted small mb-4">Enter your credentials to continue</p>
+    <h5 class="fw-bold mb-1">Welcome back</h5>
+    <p class="text-muted small mb-4">Sign in to continue to your workspace</p>
 
     <form method="POST" action="{{ route('login') }}" id="loginForm">
         @csrf
@@ -14,7 +14,7 @@
         <input type="hidden" name="pwa_context" id="pwaContext" value="0">
 
         <div class="mb-3">
-            <label for="email" class="form-label fw-semibold small">Email Address</label>
+            <label for="email" class="form-label fw-semibold small">Email</label>
             <input id="email" type="email" name="email"
                    class="form-control @error('email') is-invalid @enderror"
                    value="{{ old('email') }}" required autofocus autocomplete="username"

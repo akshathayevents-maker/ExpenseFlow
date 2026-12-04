@@ -560,6 +560,17 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
 @media (max-width:639.98px){.kx-meals{grid-template-columns:repeat(3,minmax(0,1fr))}.kx-meal.--sum{grid-column:1/-1;flex-direction:row;gap:8px;align-items:baseline;justify-content:center;padding:8px}.kx-date button{font-size:1.2rem}.kx-next{flex-wrap:wrap}.kx-next em{order:3;width:100%}}
 
 /* Two lanes: events (rare, special) vs daily corporate (routine) */
+.kx-lanes{display:grid;gap:0 18px;grid-template-columns:minmax(0,1fr)}
+.kx-lane{min-width:0}
+@media (min-width:1200px){.kx-lanes.--two{grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);align-items:start}.kx-lanes.--two.--quiet{grid-template-columns:repeat(2,minmax(0,1fr))}.kx-lanes.--two .ef-kit-cards{grid-template-columns:1fr}}
+.lane-none{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:16px;border:1px dashed var(--ef-border);border-radius:14px;color:var(--ef-muted);font-size:.88rem;font-weight:700}
+.lane-none>.bi{font-size:1.4rem;color:var(--ef-faint)}.lane-none>span{flex:1;min-width:160px}.lane-none small{font-weight:500}
+.lane-nextcook{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"s s i" "b e i";gap:0 10px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--ef-ink);color:#fff;text-decoration:none;min-width:220px;flex:1 1 220px}
+.lane-nextcook:hover{color:#fff}
+.lane-nextcook small{grid-area:s;font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ef-gold-hi)}
+.lane-nextcook b{grid-area:b;font-size:1rem}.lane-nextcook em{grid-area:e;font-style:normal;font-size:.76rem;color:rgba(255,255,255,.7)}
+.lane-nextcook .bi{grid-area:i;color:var(--ef-gold-hi);font-size:1.1rem}
+.lane-warn-go{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:10px;background:var(--ef-danger);color:#fff;font-size:.8rem;font-weight:850;white-space:nowrap}
 .lane-h{display:flex;align-items:center;gap:12px;margin:18px 0 10px;padding:10px 14px;border-radius:14px}
 .lane-h>div{flex:1;min-width:0}.lane-h b{display:block;font-size:.95rem;font-weight:850}.lane-h small{font-size:.74rem;color:var(--ef-muted)}
 .lane-h em{font-style:normal;font-size:.8rem;font-weight:850;padding:4px 10px;border-radius:999px;white-space:nowrap}
@@ -568,7 +579,6 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
 .lane-h.--evt .lane-ic{background:var(--ef-gold);color:var(--ef-ink)}.lane-h.--evt em{background:var(--ef-ink);color:#fff}
 .lane-h.--corp{background:color-mix(in srgb,var(--ef-emerald) 9%,var(--ef-surface));border:1px solid color-mix(in srgb,var(--ef-emerald) 28%,var(--ef-border))}
 .lane-h.--corp .lane-ic{background:var(--ef-emerald);color:#fff}.lane-h.--corp em{background:color-mix(in srgb,var(--ef-emerald) 15%,transparent);color:var(--ef-emerald)}
-.lane-none{padding:12px 14px;border-radius:12px;border:1px dashed var(--ef-border);font-size:.82rem;color:var(--ef-muted);text-align:center}
 .lane-warn{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--ef-danger) 8%,var(--ef-surface));border:1px solid color-mix(in srgb,var(--ef-danger) 28%,var(--ef-border));color:var(--ef-ink);text-decoration:none;font-size:.8rem}
 .lane-warn>.bi:first-child{color:var(--ef-danger)}.lane-warn span{flex:1;min-width:0}.lane-warn b{display:block;color:var(--ef-danger)}
 .ef-kit-corp{border-left-color:var(--ef-emerald)!important}
@@ -704,14 +714,21 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
         $corpTotal = $bfCount + $lnCount + $dnCount - (int) $bookings->sum(fn ($b) => $b->number_of_people * ((int) $b->has_breakfast + (int) $b->has_lunch + (int) $b->has_dinner));
     @endphp
 
+    <div class="kx-lanes {{ $showEvents && $showCorp ? '--two' : '' }} {{ $bookings->isEmpty() ? '--quiet' : '' }}">
     @if($showEvents)
+    <div class="kx-lane">
     <header class="lane-h --evt">
         <span class="lane-ic"><i class="bi bi-stars"></i></span>
         <div><b>Events</b><small>Special orders · own menu each</small></div>
         <em>{{ $bookings->count() ? $bookings->count().' today' : 'None' }}</em>
     </header>
     @if($bookings->isEmpty())
-    <div class="lane-none">No hall or outside catering on this day — routine kitchen.</div>
+    <div class="lane-none"><i class="bi bi-cup-straw"></i><span>No hall or outside order today.<br><small>Only the routine kitchen.</small></span>
+        @if($nextCook)
+            @php $nc = \Carbon\Carbon::parse($nextCook->booking_date); @endphp
+            <a href="{{ route($kRoute, ['date' => $nc->toDateString()]) }}" class="lane-nextcook"><small>Next order</small><b>{{ $nc->isTomorrow() ? 'Tomorrow' : $nc->format('D, d M') }}</b><em>{{ $nextCook->orders }} {{ Str::plural('order', $nextCook->orders) }} · {{ number_format($nextCook->guests) }} guests</em><i class="bi bi-arrow-right"></i></a>
+        @endif
+    </div>
     @endif
     @endif
 
@@ -827,7 +844,9 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
     </div>
     @endif
 
+    @if($showEvents)</div>@endif
     @if($showCorp)
+    <div class="kx-lane">
     <header class="lane-h --corp">
         <span class="lane-ic"><i class="bi bi-building"></i></span>
         <div><b>Daily corporate meals</b><small>Regular clients · Daily Meal Register</small></div>
@@ -837,8 +856,11 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
     <a href="{{ route('meal-register.entries.create') }}" class="lane-warn">
         <i class="bi bi-exclamation-triangle-fill"></i>
         <span><b>{{ $corpMissing->count() }} {{ Str::plural('client', $corpMissing->count()) }} not entered yet</b>{{ $corpMissing->take(3)->implode(', ') }}{{ $corpMissing->count() > 3 ? ' +'.($corpMissing->count() - 3) : '' }}</span>
-        <i class="bi bi-chevron-right"></i>
+        <strong class="lane-warn-go">Enter meals <i class="bi bi-chevron-right"></i></strong>
     </a>
+    @endif
+    @if($mealEntries->isEmpty() && $corpMissing->isEmpty())
+    <div class="lane-none"><i class="bi bi-building"></i><span>No corporate meals today.</span></div>
     @endif
     @endif
     @if($mealEntries->isNotEmpty())
@@ -870,6 +892,8 @@ details.ef-kit-card[open] { box-shadow: 0 6px 22px rgba(19,17,16,.10); }
         @endforeach
     </div>
     @endif
+    @if($showCorp)</div>@endif
+    </div>
 
 @endif
 

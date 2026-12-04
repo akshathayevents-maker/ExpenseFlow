@@ -833,7 +833,7 @@ class HallBookingController extends Controller
 
         // Empty day → point the kitchen at the next day that has food bookings.
         $nextCook = null;
-        if ($bookings->isEmpty() && $mealEntries->isEmpty()) {
+        if ($bookings->isEmpty()) {
             $nextCook = HallBooking::hasFood()->where('status', '!=', 'cancelled')
                 ->whereDate('booking_date', '>', $date)
                 ->selectRaw('booking_date, count(*) as orders, sum(number_of_people) as guests')

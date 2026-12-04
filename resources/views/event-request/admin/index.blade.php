@@ -10,6 +10,7 @@
         'approved'     => ['Approved', 'bi-check-circle', 'approved'],
         'scheduled'    => ['Scheduled', 'bi-calendar-check', 'scheduled'],
         'rejected'     => ['Rejected', 'bi-x-circle', 'rejected'],
+        'draft'        => ['Not sent yet', 'bi-link-45deg', 'draft'],
     ];
     $tone    = fn ($s) => match ($s) {
         'submitted' => 'new', 'under_review', 'resubmitted' => 'warn', 'need_changes' => 'orange',
@@ -19,12 +20,41 @@
     $filtered = $more || request()->filled('client');
     $total   = (int) $counts->sum();
     $toReview = (int) (($counts['submitted'] ?? 0) + ($counts['resubmitted'] ?? 0));
+    $needYou  = $toReview + (int) ($counts['under_review'] ?? 0);
+    $withCust = (int) (($counts['draft'] ?? 0) + ($counts['need_changes'] ?? 0));
+    $confirmed = (int) (($counts['approved'] ?? 0) + ($counts['scheduled'] ?? 0));
+    $nextEv   = $upcoming->first();
+    $waitAge  = fn ($r) => ($r->submitted_at ?? $r->created_at)->diffForHumans(null, true);
 @endphp
 
 @push('styles')
 <style>
 /* Event requests — same language as Purchases / Meal plans: header, status strip, toolbar, table (cards on phones), rail. */
-.er{display:flex;flex-direction:column;gap:14px;max-width:1600px}
+.er{display:flex;flex-direction:column;gap:14px;width:100%}
+.er-hero{border-radius:22px;padding:20px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.er-hero small.k{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ef-gold-hi)}
+.er-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:2px}.er-big strong{font-size:2.6rem;font-weight:850;line-height:1}.er-big span{color:rgba(255,255,255,.78);font-size:.95rem}
+.er-big.--calm strong{color:var(--ef-gold-hi)}
+.er-hk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.er-hkt{padding:10px 13px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;text-decoration:none;min-width:0}
+.er-hkt:hover{color:#fff;background:rgba(255,255,255,.12)}
+.er-hkt small{display:block;font-size:.72rem;color:rgba(255,255,255,.62)}.er-hkt strong{display:block;font-size:1.35rem;font-weight:850}
+.er-hkt span{display:block;font-size:.74rem;color:rgba(255,255,255,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.er-hgo{display:flex;flex-direction:column;gap:8px}
+.er-new{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:14px;background:var(--ef-gold);color:var(--ef-ink);font-weight:850;text-decoration:none;white-space:nowrap}
+.er-new:hover{color:var(--ef-ink);filter:brightness(1.05)}
+.er-first{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:13px;background:rgba(255,255,255,.07);border:1px solid color-mix(in srgb,var(--ef-gold-hi) 45%,transparent);color:#fff;text-decoration:none;font-size:.84rem;min-width:0}
+.er-first:hover{color:#fff;background:rgba(255,255,255,.12)}
+.er-first .bi{color:var(--ef-gold-hi);font-size:1.1rem}.er-first span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.er-first em{font-style:normal;font-weight:800;color:var(--ef-gold-hi);white-space:nowrap}
+@media (min-width:1100px){.er-hero{grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(240px,.8fr);align-items:center;gap:22px}}
+@media (max-width:639.98px){.er-hero{padding:16px;border-radius:18px}.er-big strong{font-size:2.1rem}}
+.er-qlist{display:flex;flex-direction:column}
+.er-qi2{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--ef-border);text-decoration:none;color:var(--ef-ink)}
+.er-qi2:first-child{border-top:0}
+.er-qi2 .er-up-b b{font-size:.9rem}
+.er-age{flex:0 0 auto;font-size:.7rem;font-weight:800;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,var(--ef-gold) 18%,transparent);color:color-mix(in srgb,var(--ef-gold) 70%,#000);white-space:nowrap}
+.er-age.--old{background:color-mix(in srgb,var(--ef-danger) 12%,transparent);color:var(--ef-danger)}
 .er-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;padding-bottom:12px;border-bottom:1px solid var(--ef-border)}
 .er-title{flex:1 1 260px;min-width:0}
 .er-title h1{margin:0;font-size:1.45rem;font-weight:800;letter-spacing:-.02em;color:var(--ef-ink)}
@@ -40,7 +70,7 @@
 .er-btn b{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ef-ink);color:#fff;font-size:.7rem;display:inline-flex;align-items:center;justify-content:center}
 @media (max-width:639.98px){.er-acts{width:100%}.er-acts .er-btn{flex:1}.er-title h1{font-size:1.25rem}}
 
-.er-q{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);overflow:hidden;box-shadow:0 1px 2px rgba(19,17,16,.04)}
+.er-q{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);overflow:hidden;box-shadow:0 1px 2px rgba(19,17,16,.04)}
 .er-qi{position:relative;display:flex;flex-direction:column;gap:2px;padding:11px 14px;color:var(--ef-ink);text-decoration:none;border-right:1px solid var(--ef-border);min-width:0;background:var(--tint,transparent)}
 .er-qi:last-child{border-right:0}
 .er-qi:hover{color:var(--ef-ink);filter:brightness(.98)}
@@ -58,10 +88,12 @@
 .er-qi[data-k=approved]{--acc:var(--ef-emerald);--tint:rgba(30,122,60,.05)}
 .er-qi[data-k=scheduled]{--acc:#1f6f6a;--tint:rgba(31,111,106,.06)}
 .er-qi[data-k=rejected]{--acc:var(--ef-danger);--tint:rgba(192,57,43,.04)}
-@media (max-width:1199.98px){.er-q{display:flex;overflow-x:auto;scrollbar-width:none}.er-q::-webkit-scrollbar{display:none}.er-qi{flex:0 0 auto;min-width:112px;padding:8px 12px}.er-qi strong{font-size:1.1rem}}
+.er-qi[data-k=draft]{--acc:var(--ef-muted)}
+.er-q{display:flex;overflow-x:auto;scrollbar-width:none}.er-q::-webkit-scrollbar{display:none}.er-qi{flex:1 0 auto;min-width:104px}.er-qi small{overflow:visible}
+@media (max-width:1099.98px){.er-qi{flex:0 0 auto;padding:8px 12px}.er-qi strong{font-size:1.1rem}}
 
 .er-body{display:grid;gap:14px}
-@media (min-width:1600px){.er-body{grid-template-columns:minmax(0,1fr) 320px;align-items:start}}
+@media (min-width:1100px){.er-body{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.er-rail{position:sticky;top:80px}}
 .er-panel{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);box-shadow:0 1px 2px rgba(19,17,16,.04);min-width:0;overflow:hidden;border-top:3px solid var(--acc,var(--ef-gold))}
 .er-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--ef-border)}
 .er-search{position:relative;flex:1 1 220px;min-width:0;margin:0}
@@ -91,6 +123,7 @@
 .er-row[data-tone=ok]{--tone:var(--ef-emerald)}
 .er-row[data-tone=bad]{--tone:var(--ef-danger)}
 .er-row[data-tone=muted]{--tone:var(--ef-border-strong)}
+.er-row[data-tone=new]{background:color-mix(in srgb,#3b6ea5 4%,transparent)}
 .er-who{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none;color:var(--ef-ink)}
 .er-who::after{content:"";position:absolute;inset:0}
 .er-av{flex:0 0 auto;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(200,144,42,.12);color:#9a6413;font-weight:800;font-size:.8rem}
@@ -110,10 +143,10 @@
 .er-mmeta .bi{margin-right:3px}
 @media (max-width:399.98px){.er-mmeta{padding-left:0}}
 @media (min-width:1100px){
-  .er-th,.er-row{grid-template-columns:minmax(200px,1fr) minmax(120px,170px) 110px 80px 120px 110px 84px;gap:14px}
+  .er-th,.er-row{grid-template-columns:minmax(170px,1fr) minmax(100px,160px) 100px 60px 116px 96px;gap:12px}
   .er-th{display:grid;padding:8px 14px;background:var(--ef-bg-subtle);border-bottom:1px solid var(--ef-border);font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ef-muted)}
   .er-th .--r{text-align:right}
-  .er-c-ev,.er-c-date,.er-c-guest,.er-c-st,.er-c-do{display:block}
+  .er-c-ev,.er-c-date,.er-c-guest,.er-c-st{display:block}
   .er-c-do{text-align:right;position:relative;z-index:1}
   .er-mmeta{display:none}
   .er-amt{order:5}
@@ -127,7 +160,7 @@
 .er-foot nav{overflow-x:auto;max-width:100%}
 
 .er-rail{display:flex;flex-direction:column;gap:14px;min-width:0}
-@media (min-width:640px) and (max-width:1599.98px){.er-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media (min-width:640px) and (max-width:1099.98px){.er-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .er-card-h{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--ef-border);background:var(--tint)}
 .er-card-h h2{margin:0;font-size:.92rem;font-weight:800;color:var(--ef-ink);display:flex;align-items:center;gap:8px}
 .er-card-h h2 .bi{color:var(--acc)}
@@ -149,15 +182,28 @@
 @endpush
 
 <div class="er">
-    <header class="er-head">
-        <div class="er-title">
-            <h1>Event requests</h1>
-            <p>Customer enquiries from the request portal.@if($toReview) <b>{{ $toReview }} waiting for review.</b>@endif</p>
+    <section class="er-hero" aria-label="Summary">
+        <div>
+            <small class="k">Event requests</small>
+            @if($needYou)
+                <div class="er-big"><strong>{{ $needYou }}</strong><span>{{ $needYou === 1 ? 'request needs' : 'requests need' }} your reply</span></div>
+                <p class="er-title-sub" style="margin:4px 0 0;font-size:.8rem;color:rgba(255,255,255,.65)">@if($toReview){{ $toReview }} waiting for review.@else Already opened — finish the review.@endif</p>
+            @else
+                <div class="er-big --calm"><strong><i class="bi bi-check2-circle"></i></strong><span>All caught up. No request waiting for you.</span></div>
+            @endif
         </div>
-        <div class="er-acts">
-            <a href="{{ route('admin.event-requests.create') }}" class="er-btn --main"><i class="bi bi-plus-lg"></i> New event request</a>
+        <div class="er-hk">
+            <a class="er-hkt" href="{{ route('admin.event-requests.index', ['status' => ($counts['need_changes'] ?? 0) ? 'need_changes' : 'draft']) }}"><small>With customer</small><strong>{{ $withCust }}</strong><span>{{ ($counts['need_changes'] ?? 0) ? ($counts['need_changes']).' asked to change' : 'link sent, not filled' }}</span></a>
+            <a class="er-hkt" href="{{ route('admin.event-requests.index', ['status' => 'scheduled']) }}"><small>Confirmed</small><strong>{{ $confirmed }}</strong><span>@if($nextEv)next {{ $nextEv->event_date->format('d M') }}@else nothing in 14 days @endif</span></a>
         </div>
-    </header>
+        <div class="er-hgo">
+            @if($queue->isNotEmpty() && ! $st && ! $filtered)
+                @php $f = $queue->first(); @endphp
+                <a class="er-first" href="{{ route('admin.event-requests.show', $f) }}"><i class="bi bi-hand-index-thumb"></i><span>Open first: <b>{{ $f->client_name ?: 'Untitled' }}</b></span><em>{{ $waitAge($f) }}</em></a>
+            @endif
+            <a href="{{ route('admin.event-requests.create') }}" class="er-new"><i class="bi bi-plus-lg"></i> New event request</a>
+        </div>
+    </section>
 
     @if(session('status'))
         <div class="alert alert-success mb-0">{{ session('status') }}</div>
@@ -205,7 +251,7 @@
 
             @if($requests->count())
                 <div class="er-th" aria-hidden="true">
-                    <span>Customer</span><span>Event</span><span>Date</span><span>Guests</span><span>Status</span><span class="--r">Estimate</span><span></span>
+                    <span>Customer</span><span>Event</span><span>Date</span><span>Guests</span><span>Status</span><span class="--r">Estimate</span>
                 </div>
             @endif
             <div>
@@ -253,6 +299,20 @@
         </section>
 
         <aside class="er-rail">
+            @if($queue->isNotEmpty() && ! $st && ! $filtered)
+            <section class="er-panel" style="--acc:var(--ef-gold);--tint:color-mix(in srgb,var(--ef-gold) 8%,transparent)">
+                <div class="er-card-h"><h2><i class="bi bi-bell"></i> Reply to these first</h2></div>
+                <div class="er-card-b er-qlist">
+                    @foreach($queue as $q)
+                        @php $days = ($q->submitted_at ?? $q->created_at)->diffInDays(now()); @endphp
+                        <a class="er-qi2" href="{{ route('admin.event-requests.show', $q) }}" data-queue>
+                            <span class="er-up-b"><b>{{ $q->client_name ?: 'Untitled request' }}</b><small>{{ $q->statusLabel() }} · {{ $q->event_date?->format('d M') ?? 'no date' }}@if($q->guest_count) · {{ number_format($q->guest_count) }} guests @endif</small></span>
+                            <span class="er-age {{ $days >= 2 ? '--old' : '' }}">{{ $waitAge($q) }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
+            @endif
             <section class="er-panel" style="--acc:#1f6f6a;--tint:rgba(31,111,106,.05)">
                 <div class="er-card-h"><h2><i class="bi bi-calendar-week"></i> Coming up · 14 days</h2></div>
                 <div class="er-card-b">
@@ -264,17 +324,6 @@
                     @empty
                         <p class="er-hint">No approved or scheduled events in the next 14 days.</p>
                     @endforelse
-                </div>
-            </section>
-            <section class="er-panel er-flowcard" style="--acc:#2c5784;--tint:rgba(59,110,165,.05)">
-                <div class="er-card-h"><h2><i class="bi bi-signpost-split"></i> How requests move</h2></div>
-                <div class="er-card-b">
-                    <ol class="er-flow">
-                        <li><b>1</b><span>Customer submits a request (New).</span></li>
-                        <li><b>2</b><span>Review it; ask for changes if needed — they resubmit.</span></li>
-                        <li><b>3</b><span>Approve or reject the request.</span></li>
-                        <li><b>4</b><span>Approved requests are scheduled for their event date.</span></li>
-                    </ol>
                 </div>
             </section>
         </aside>

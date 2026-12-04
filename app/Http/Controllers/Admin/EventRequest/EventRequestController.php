@@ -62,7 +62,13 @@ class EventRequestController extends Controller
             ->limit(6)
             ->get(['id', 'client_name', 'event_name', 'meal_type', 'event_date', 'guest_count', 'status']);
 
-        return view('event-request.admin.index', compact('requests', 'counts', 'upcoming'));
+        $queue = EventRequest::query()
+            ->whereIn('status', ['submitted', 'resubmitted', 'under_review'])
+            ->orderByRaw('COALESCE(submitted_at, created_at)')
+            ->limit(5)
+            ->get(['id', 'client_name', 'event_name', 'meal_type', 'event_date', 'guest_count', 'status', 'estimated_total', 'submitted_at', 'created_at']);
+
+        return view('event-request.admin.index', compact('requests', 'counts', 'upcoming', 'queue'));
     }
 
     public function create(): View
