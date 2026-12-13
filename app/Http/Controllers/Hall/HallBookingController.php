@@ -20,7 +20,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class HallBookingController extends Controller
 {
@@ -224,14 +226,52 @@ class HallBookingController extends Controller
         return redirect()->route('hall.bookings.index')->with('success', 'Booking created successfully.');
     }
 
-    public function show(HallBooking $booking): View
+    public function show(Request $request, HallBooking $booking): View
     {
         $booking->load(['hall', 'mealPlan', 'creator', 'meals', 'payments.recorder', 'additionalServices', 'foodSplits',
             'menuItems', 'materialRequests.items.item', 'materialRequests.requester']);
         // Kitchen inventory control: materials used for this event and their cost.
         $materials = app(ConsumptionService::class)->summarize($booking->materialRequests);
 
-        return view('hall.bookings.show', compact('booking', 'materials'));
+        $back = $this->backLink($request, $booking);
+
+        return view('hall.bookings.show', compact('booking', 'materials', 'back'));
+    }
+
+    /** Pages a booking can be opened from → label of the back button. */
+    private const BACK_PAGES = [
+        'hall.bookings.calendar' => 'Calendar',
+        'hall.bookings.index' => 'Hall bookings',
+        'hall.bookings.kitchen' => 'Kitchen schedule',
+        'hall.dashboard' => 'Hall overview',
+        'hall.reports.index' => 'Hall reports',
+        'admin.dashboard' => 'Dashboard',
+        'admin.analytics.index' => 'Analytics',
+        'admin.event-requests.show' => 'Event request',
+    ];
+
+    /**
+     * Where the back button goes: the page this booking was opened from (with its filters). Remembered per booking,
+     * so editing, taking a payment or opening the invoice in between does not lose it. Only our own known pages are used.
+     *
+     * @return array{url: string, label: string}
+     */
+    private function backLink(Request $request, HallBooking $booking): array
+    {
+        $key = 'hall_booking_back.'.$booking->id;
+        $referer = (string) $request->headers->get('referer');
+        if ($referer !== '' && str_starts_with($referer, $request->getSchemeAndHttpHost().'/')) {
+            try {
+                $name = Route::getRoutes()->match(Request::create($referer))->getName();
+            } catch (HttpExceptionInterface) {
+                $name = null;
+            }
+            if (isset(self::BACK_PAGES[$name])) {
+                $request->session()->put($key, ['url' => $referer, 'label' => self::BACK_PAGES[$name]]);
+            }
+        }
+
+        return $request->session()->get($key) ?? ['url' => route('hall.bookings.index'), 'label' => 'Hall bookings'];
     }
 
     public function invoice(HallBooking $booking): View

@@ -1,79 +1,88 @@
-{{-- Hall order: final menu + materials + cost per event (kitchen inventory control). --}}
+{{-- Hall order: final menu + materials + cost per event (kitchen inventory control). Styles: hall/bookings/show (bk-*). --}}
 @php
     $fq = fn ($n) => rtrim(rtrim(number_format((float) $n, 3, '.', ''), '0'), '.') ?: '0';
     $guests = max(1, (int) $booking->number_of_people);
-    $menuLive = $booking->menuItems->where('is_removed', false);
 @endphp
 @if($booking->includesFood())
-<div class="bs-card">
-    <div class="bs-card-hdr">
-        <span class="bs-card-title">Menu &amp; materials</span>
-        <span class="bs-card-aside" style="display:flex;gap:6px;flex-wrap:wrap">
-            <a href="{{ route('hall.bookings.menu.edit', $booking) }}" class="bs-act" style="min-height:36px"><i class="bi bi-list-ul"></i> Final menu</a>
-            @if($booking->status !== 'cancelled')
-                <a href="{{ route('inventory.material-requests.create', ['hall_booking_id' => $booking->id]) }}" class="bs-act" style="min-height:36px"><i class="bi bi-basket"></i> Request materials</a>
-            @endif
-        </span>
+<section class="ac-sec ac-x --gold" id="materials">
+    <h2 class="ac-sh"><i class="bi bi-egg-fried"></i> Menu &amp; materials</h2>
+
+    <div class="bk-p">
+        <span class="bk-lb">Food plan</span>
+        @if($booking->uses_mixed_food && $booking->foodSplits->isNotEmpty())
+            @foreach($booking->foodSplits as $split)
+                <div class="bk-line"><span>{{ $split->meal_plan_name }} <small>{{ number_format($split->guest_count) }} guests × ₹{{ number_format($split->price_per_guest, 2) }}</small></span><b>₹{{ number_format($split->amount, 2) }}</b></div>
+            @endforeach
+            <div class="bk-line --sum"><span>Total food</span><b>₹{{ number_format($booking->meal_cost, 2) }}</b></div>
+        @elseif($booking->mealPlan)
+            <div class="bk-line" style="padding:0"><span><b style="white-space:normal">{{ $booking->mealPlan->name }}</b> @if($booking->mealPlan->price_per_person)<small>₹{{ number_format($booking->mealPlan->price_per_person, 2) }} × {{ number_format($booking->number_of_people) }} guests</small>@endif</span>@if($booking->meal_cost > 0)<b>₹{{ number_format($booking->meal_cost) }}</b>@endif</div>
+        @else
+            <span class="bk-mini">No meal plan chosen.</span>
+        @endif
     </div>
-    <div style="padding:12px 16px;font-size:.88rem">
-        <div style="margin-bottom:8px"><strong>Plan:</strong> {{ $booking->uses_mixed_food ? $booking->foodSplits->pluck('meal_plan_name')->join(', ') : ($booking->mealPlan?->name ?? '—') }}</div>
+
+    <div class="bk-p">
+        <span class="bk-lb">Final menu</span>
         @if($booking->menuItems->isNotEmpty())
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+            <div class="bk-dishes">
                 @foreach($booking->menuItems as $m)
-                    <span style="padding:3px 10px;border-radius:999px;font-size:.8rem;border:1px solid var(--ef-border);{{ $m->is_removed ? 'text-decoration:line-through;opacity:.6' : '' }}{{ $m->change_type === 'added' ? 'background:rgba(15,123,95,.1)' : '' }}{{ in_array($m->change_type, ['modified', 'replaced'], true) ? 'background:rgba(216,154,61,.14)' : '' }}">
-                        @if($m->change_type === 'replaced' && $m->replaces){{ $m->replaces }} → @elseif($m->change_type === 'added')Extra: @endif{{ $m->name }}@if($m->servings) · {{ number_format($m->servings) }} servings @endif @if($m->notes) · {{ $m->notes }}@endif
-                    </span>
+                    <span class="bk-dish {{ $m->is_removed ? '--off' : ($m->change_type === 'added' ? '--add' : (in_array($m->change_type, ['modified', 'replaced'], true) ? '--chg' : '')) }}">@if($m->change_type === 'replaced' && $m->replaces){{ $m->replaces }} → @elseif($m->change_type === 'added')Extra: @endif{{ $m->name }}@if($m->servings) <small>{{ number_format($m->servings) }} servings</small>@endif @if($m->notes)<small>· {{ $m->notes }}</small>@endif</span>
                 @endforeach
             </div>
         @else
-            <div style="color:var(--ef-faint);margin-bottom:10px">Final menu not recorded yet.</div>
+            <div class="bk-none"><i class="bi bi-list-ul"></i> Final menu not recorded yet.</div>
         @endif
+        <div class="bk-btns" style="margin-top:12px"><a href="{{ route('hall.bookings.menu.edit', $booking) }}" class="bk-b"><i class="bi bi-list-ul"></i> {{ $booking->menuItems->isNotEmpty() ? 'Change menu' : 'Add final menu' }}</a></div>
+    </div>
 
+    <div class="bk-p">
+        <span class="bk-lb">Materials from the store</span>
         @forelse($booking->materialRequests as $r)
-            <a href="{{ route('inventory.material-requests.show', $r) }}" style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--ef-border);text-decoration:none;color:var(--ef-ink)">
-                <span><strong>{{ $r->reference() }}</strong> · {{ $r->preparation_name ?: 'Materials' }} · {{ $r->requester?->name }}</span>
-                <span>{{ $r->statusLabel() }}</span>
+            @php $rt = \App\Models\MaterialRequest::statusTone($r->status); @endphp
+            <a href="{{ route('inventory.material-requests.show', $r) }}" class="bk-mr">
+                <span><b>{{ $r->preparation_name ?: 'Materials' }}</b><small>{{ $r->reference() }} · {{ $r->requester?->name }}</small></span>
+                <span class="ac-chip --{{ $rt === 'neutral' ? 'grey' : $rt }}">{{ $r->statusLabel() }}</span><i class="bi bi-chevron-right" style="color:var(--ef-faint)"></i>
             </a>
         @empty
-            <div style="color:var(--ef-faint)">No material requests yet.</div>
+            <div class="bk-none"><i class="bi bi-basket"></i> No material requests yet.</div>
         @endforelse
-
-        @if(! empty($materials['rows']))
-            <div style="overflow-x:auto;margin-top:10px">
-                <table style="width:100%;font-size:.8rem;border-collapse:collapse">
-                    <thead><tr style="color:var(--ef-faint);text-transform:uppercase;font-size:.68rem">
-                        <th style="text-align:left;padding:4px">Item</th><th style="text-align:right;padding:4px">Issued</th><th style="text-align:right;padding:4px">Returned</th>
-                        <th style="text-align:right;padding:4px">Used</th><th style="text-align:right;padding:4px">Wasted</th><th style="text-align:right;padding:4px">Unexpl.</th><th style="text-align:right;padding:4px">Cost ₹</th>
-                    </tr></thead>
-                    <tbody>
-                    @foreach($materials['rows'] as $row)
-                        <tr style="border-top:1px solid var(--ef-border)">
-                            <td style="padding:4px">{{ $row['item'] }} <span style="color:var(--ef-faint)">{{ $row['unit'] }}</span></td>
-                            <td style="text-align:right;padding:4px">{{ $fq($row['issued'] ?: $row['approved']) }}</td>
-                            <td style="text-align:right;padding:4px">{{ $fq($row['returned']) }}</td>
-                            <td style="text-align:right;padding:4px">{{ $fq($row['consumed']) }}</td>
-                            <td style="text-align:right;padding:4px;{{ $row['wasted'] > 0 ? 'color:var(--ef-danger);font-weight:700' : '' }}">{{ $fq($row['wasted']) }}</td>
-                            <td style="text-align:right;padding:4px;{{ $row['unexplained'] > 0 ? 'color:var(--ef-danger);font-weight:700' : '' }}">{{ $fq($row['unexplained']) }}</td>
-                            <td style="text-align:right;padding:4px">{{ number_format($row['cost'], 2) }}</td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
-            @php
-                $mealRevenue = $booking->meal_cost;
-                $margin = $mealRevenue - $materials['cost'];
-            @endphp
-            <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px">
-                <div><div style="font-size:.68rem;text-transform:uppercase;color:var(--ef-faint)">Material cost</div><strong>₹{{ number_format($materials['cost'], 2) }}</strong></div>
-                <div><div style="font-size:.68rem;text-transform:uppercase;color:var(--ef-faint)">Per guest</div><strong>₹{{ number_format($materials['cost'] / $guests, 2) }}</strong></div>
-                @if($mealRevenue > 0)
-                    <div><div style="font-size:.68rem;text-transform:uppercase;color:var(--ef-faint)">Food revenue</div><strong>₹{{ number_format($mealRevenue, 2) }}</strong></div>
-                    <div><div style="font-size:.68rem;text-transform:uppercase;color:var(--ef-faint)">Food margin (materials only)</div><strong style="color:{{ $margin >= 0 ? 'var(--ef-emerald)' : 'var(--ef-danger)' }}">₹{{ number_format($margin, 2) }}</strong></div>
-                @endif
-            </div>
-            <div style="font-size:.74rem;color:var(--ef-faint);margin-top:6px">Cost uses the store's average purchase cost at approval time. Labour, gas and overheads are not included.</div>
+        @if($booking->status !== 'cancelled')
+            <div class="bk-btns" style="margin-top:12px"><a href="{{ route('inventory.material-requests.create', ['hall_booking_id' => $booking->id]) }}" class="bk-b"><i class="bi bi-basket"></i> Request materials</a></div>
         @endif
     </div>
-</div>
+
+    {{-- only once something has really left the store: before that every figure is 0 and the margin would mislead --}}
+    @if(collect($materials['rows'] ?? [])->contains(fn ($row) => $row['issued'] > 0 || $row['approved'] > 0))
+        @php
+            $mealRevenue = $booking->meal_cost;
+            $margin = $mealRevenue - $materials['cost'];
+        @endphp
+        <div class="bk-p">
+            <span class="bk-lb">Materials used</span>
+            <div class="bk-use">
+                <div class="bk-uh" aria-hidden="true"><span>Item</span><span>Issued</span><span>Returned</span><span>Used</span><span>Wasted</span><span>Missing</span><span>Cost</span></div>
+                @foreach($materials['rows'] as $row)
+                    <div class="bk-ur">
+                        <b>{{ $row['item'] }} <small>{{ $row['unit'] }}</small></b>
+                        <span data-l="Issued">{{ $fq($row['issued'] ?: $row['approved']) }}</span>
+                        <span data-l="Returned">{{ $fq($row['returned']) }}</span>
+                        <span data-l="Used">{{ $fq($row['consumed']) }}</span>
+                        <span data-l="Wasted" class="{{ $row['wasted'] > 0 ? '--bad' : '' }}">{{ $fq($row['wasted']) }}</span>
+                        <span data-l="Missing" class="{{ $row['unexplained'] > 0 ? '--bad' : '' }}">{{ $fq($row['unexplained']) }}</span>
+                        <span data-l="Cost">₹{{ number_format($row['cost'], 2) }}</span>
+                    </div>
+                @endforeach
+            </div>
+            <div class="bk-sum" style="margin-top:10px">
+                <div><small>Material cost</small><b>₹{{ number_format($materials['cost'], 2) }}</b></div>
+                <div><small>Per guest</small><b>₹{{ number_format($materials['cost'] / $guests, 2) }}</b></div>
+                @if($mealRevenue > 0)
+                    <div><small>Food revenue</small><b>₹{{ number_format($mealRevenue, 2) }}</b></div>
+                    <div><small>Food margin (materials only)</small><b style="color:{{ $margin >= 0 ? 'var(--ef-emerald)' : 'var(--ef-danger)' }}">₹{{ number_format($margin, 2) }}</b></div>
+                @endif
+            </div>
+            <p class="bk-mini" style="margin:8px 0 0">Cost uses the store's average purchase cost at approval time. Labour, gas and overheads are not included.</p>
+        </div>
+    @endif
+</section>
 @endif
