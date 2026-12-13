@@ -1,557 +1,239 @@
 <x-admin-layout title="Daily Closings">
+@php
+    $rs = fn ($v) => '₹'.number_format((float) $v, 2);
+    $rs0 = fn ($v) => '₹'.number_format((float) $v, 0);
+    $tz = 'Asia/Kolkata';
+    $variance = $summary['variance'];
+    [$vTone, $vNote] = $variance > 0.005 ? ['pos', 'still to be paid'] : ($variance < -0.005 ? ['neg', 'paid more than spent'] : ['zero', 'balanced']);
+    $keep = array_filter(request()->only(['from', 'to', 'created_by']));
+    $status = in_array(request('status'), ['draft', 'verified', 'closed'], true) ? request('status') : '';
+    $tab = fn ($st) => route('admin.daily-closings.index', $keep + array_filter(['status' => $st]));
+    $drafts = (int) ($statusCounts['draft'] ?? 0);
+    $tabs = ['' => ['All', $statusCounts->sum()], 'draft' => ['Draft', $drafts], 'verified' => ['Verified', (int) ($statusCounts['verified'] ?? 0)], 'closed' => ['Closed', (int) ($statusCounts['closed'] ?? 0)]];
+    // days before today where money moved but nobody closed the day
+    $missed = $days->filter(fn ($d) => ! $d['closing'] && ! $d['date']->isToday() && ($d['spent'] > 0 || $d['paid'] > 0))->count();
+    $tones = ['draft' => 'gold', 'verified' => 'emerald', 'closed' => 'bluegray'];
+@endphp
 
 @push('styles')
 <style>
-/* ═══════════════════════════════════════════════════════
-   Daily Closing — compact financial reconciliation screen
-   ═══════════════════════════════════════════════════════ */
+/* Daily closing — dark header with totals, last 14 days, then the closings table. --ef tokens only. */
+.dx{display:flex;flex-direction:column;gap:14px;max-width:none;padding-bottom:20px}
+.dx-hero{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:16px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)))}
+.dx-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.dx-ic{flex:0 0 auto;width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;background:color-mix(in srgb,var(--ef-gold) 22%,transparent);color:var(--ef-gold-hi)}
+.dx-h{flex:1 1 200px;min-width:0}
+.dx-h h1{margin:0;font-size:1.35rem;font-weight:800;color:#fff}
+.dx-h p{margin:2px 0 0;font-size:.84rem;color:rgba(255,255,255,.72)}
+.dx-h p b{color:var(--ef-gold-hi)}
+.dx-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink);font-weight:700;font-size:.86rem;text-decoration:none;white-space:nowrap;cursor:pointer}
+.dx-btn:hover{border-color:var(--ef-gold);color:var(--ef-ink)}
+.dx-btn.--main{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
+.dx-btn.--sm{min-height:36px;padding:4px 12px;font-size:.8rem}
+.dx-acts{display:flex;gap:8px}
+.dx-acts .dx-btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff}
+.dx-acts .dx-btn.--gold{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}
+.dx-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:900px){.dx-k{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dx-k>*{padding:9px 13px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;text-decoration:none;min-width:0}
+.dx-k strong{display:block;font-size:1.2rem;font-weight:850;line-height:1.25;font-variant-numeric:tabular-nums}
+.dx-k span{display:block;font-size:.74rem;color:rgba(255,255,255,.7)}
+.dx-k [data-v=pos] strong{color:var(--ef-gold-hi)}.dx-k [data-v=neg] strong{color:#ffb4a8}.dx-k [data-v=zero] strong{color:color-mix(in srgb,var(--ef-emerald) 45%,#fff)}
+.dx-k a.--gold{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}.dx-k a.--gold span{color:color-mix(in srgb,var(--ef-ink) 75%,transparent)}
+.dx-panel{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);box-shadow:var(--ef-shadow);min-width:0}
 
-.ef-dc-shell { max-width: 1360px; margin: 0 auto; padding-bottom: 88px; }
+/* last 14 days */
+.dx-ph{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:11px 14px 0}
+.dx-ph h2{margin:0;font-size:.92rem;font-weight:800;color:var(--ef-ink)}
+.dx-ph span{font-size:.78rem;color:var(--ef-muted)}.dx-ph span.--bad{color:var(--ef-danger);font-weight:750}
+.dx-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:10px 14px 14px}
+@media (min-width:900px){.dx-days{grid-template-columns:repeat(14,minmax(0,1fr))}}
+.dx-day{--c:var(--ef-faint);display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 2px;border-radius:10px;border:1px dashed var(--ef-border);color:var(--ef-ink);text-decoration:none;min-width:0;text-align:center}
+.dx-day:hover{border-color:var(--ef-gold);color:var(--ef-ink)}
+.dx-day small{font-size:.66rem;font-weight:700;color:var(--ef-muted)}
+.dx-day b{font-size:1rem;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+.dx-day .bi{font-size:.9rem;color:var(--c)}
+.dx-day em{font-style:normal;font-size:.64rem;font-weight:700;color:color-mix(in srgb,var(--c) 75%,#000);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-day[data-s=done]{--c:var(--ef-emerald);border-style:solid;border-color:color-mix(in srgb,var(--c) 35%,var(--ef-border));background:color-mix(in srgb,var(--c) 7%,var(--ef-surface))}
+.dx-day[data-s=draft]{--c:var(--ef-amber);border-style:solid;border-color:color-mix(in srgb,var(--c) 45%,var(--ef-border));background:color-mix(in srgb,var(--c) 9%,var(--ef-surface))}
+.dx-day[data-s=missed]{--c:var(--ef-danger);border-style:solid;border-color:color-mix(in srgb,var(--c) 40%,var(--ef-border));background:color-mix(in srgb,var(--c) 5%,var(--ef-surface))}
+.dx-day.--today{outline:2px solid var(--ef-gold);outline-offset:1px}
+@media (max-width:1199.98px){.dx-day em{display:none}}
 
-/* ── Header ───────────────────────────────────────────── */
-.ef-dc-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-    margin-bottom: 1rem;
+/* list */
+.dx-list{container:dxl / inline-size}
+.dx-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;padding:10px 12px;border-bottom:1px solid var(--ef-border)}
+.dx-tabs{display:flex;gap:4px;padding:4px;border-radius:11px;background:var(--ef-bg-subtle);border:1px solid var(--ef-border);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.dx-tabs a{flex:0 0 auto;padding:6px 11px;border-radius:8px;font-weight:800;font-size:.8rem;color:var(--ef-muted);text-decoration:none}
+.dx-tabs a.--on{background:var(--ef-surface);color:var(--ef-ink);box-shadow:var(--ef-shadow)}
+.dx-tabs b{margin-left:3px;font-size:.72rem}
+.dx-f{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-left:auto}
+.dx-f label{display:flex;flex-direction:column;gap:2px;font-size:.68rem;font-weight:700;color:var(--ef-muted)}
+.dx-f input,.dx-f select{min-height:40px;padding:5px 9px;border-radius:10px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink);font-size:.86rem;min-width:0}
+@media (max-width:767.98px){.dx-f{display:none;width:100%;margin:0}.dx-f.--open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.dx-f input,.dx-f select{font-size:16px;width:100%}.dx-f label.--who{grid-column:1/-1}.dx-acts{display:none}.dx-ic{display:none}.dx-hero{padding:14px}.dx-k strong{font-size:1.05rem}.dx{padding-bottom:80px}}
+.dx-th{display:none}
+.dx-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--ef-border);border-left:3px solid var(--c,transparent)}
+.dx-row[data-s=draft]{--c:var(--ef-amber)}.dx-row[data-s=verified]{--c:var(--ef-emerald)}.dx-row[data-s=closed]{--c:var(--ef-bluegray)}
+.dx-row:hover{background:var(--ef-bg-subtle)}
+.dx-date{text-decoration:none;color:var(--ef-ink);min-width:0}.dx-date b{display:block;font-size:.94rem;font-weight:800}.dx-date:hover b{text-decoration:underline}
+.dx-date small,.dx-n small{display:block;font-size:.74rem;color:var(--ef-muted)}
+.dx-figs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dx-n{font-weight:750;font-size:.9rem;font-variant-numeric:tabular-nums}
+.dx-n i{display:block;font-style:normal;font-size:.68rem;font-weight:700;color:var(--ef-muted)}
+.dx-n[data-v=pos]>span{color:color-mix(in srgb,var(--ef-gold) 80%,#000)}.dx-n[data-v=neg]>span{color:var(--ef-danger)}.dx-n[data-v=zero]>span{color:var(--ef-emerald)}
+.dx-by{grid-column:1/-1;font-size:.76rem;color:var(--ef-muted)}
+.dx-do{grid-column:1/-1;display:flex;gap:6px}.dx-do>.dx-btn{flex:1}
+@container dxl (min-width:820px){
+  .dx-th,.dx-row{display:grid;grid-template-columns:minmax(130px,1.1fr) minmax(110px,1fr) minmax(110px,1fr) minmax(120px,1fr) 96px minmax(130px,1.1fr) 178px;gap:14px}
+  .dx-th{padding:8px 14px 8px 17px;background:var(--ef-bg-subtle);font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ef-muted)}
+  .dx-th .r{text-align:right}
+  .dx-row{padding:9px 14px}
+  .dx-figs{display:contents}.dx-n{text-align:right;grid-row:1}.dx-n i{display:none}
+  .dx-date{grid-column:1;grid-row:1}.dx-n:nth-child(1){grid-column:2}.dx-n:nth-child(2){grid-column:3}.dx-n:nth-child(3){grid-column:4}
+  .dx-by span{display:block}.dx-by i{display:none}
+  .dx-st{grid-column:5;grid-row:1}.dx-by{grid-column:6;grid-row:1}.dx-do{grid-column:7;grid-row:1;justify-content:flex-end}.dx-do>.dx-btn{flex:0 0 auto}
 }
-.ef-dc-eyebrow { font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--ef-gold); margin-bottom: .2rem; }
-.ef-dc-title { font-size: 1.5rem; font-weight: 800; color: var(--ef-ink); letter-spacing: -.01em; line-height: 1.15; }
-.ef-dc-sub { color: var(--ef-muted); font-size: .82rem; margin-top: .2rem; }
-
-.ef-dc-header-right { display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; flex-shrink: 0; }
-.ef-dc-status-pill {
-    display: inline-flex; align-items: center; gap: .45rem;
-    border-radius: 999px; padding: .3rem .75rem .3rem .5rem;
-    font-size: .78rem; font-weight: 700;
-}
-.ef-dc-status-pill.--open   { background: rgba(184,137,62,.1);  color: var(--ef-gold); border: 1px solid rgba(184,137,62,.22); }
-.ef-dc-status-pill.--closed { background: rgba(61,115,88,.1);   color: var(--ef-emerald); border: 1px solid rgba(61,115,88,.22); }
-.ef-dc-status-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-
-.ef-dc-actions { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
-@media (max-width: 575.98px) {
-    .ef-dc-header { flex-direction: column; }
-    .ef-dc-header-right { align-items: stretch; width: 100%; }
-    .ef-dc-actions { display: none; } /* mobile uses the sticky bottom bar instead */
-}
-
-/* ── Reconciliation strip: Expenses / Payments / Variance ─ */
-.ef-dc-strip {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1.2fr;
-    gap: .65rem;
-    margin-bottom: .85rem;
-}
-@media (max-width: 575.98px) { .ef-dc-strip { grid-template-columns: 1fr 1fr; } }
-
-.ef-dc-figure {
-    background: var(--ef-surface);
-    border: 1px solid var(--ef-border);
-    border-radius: var(--ef-radius-sm);
-    padding: .8rem .95rem;
-}
-.ef-dc-figure-label { font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ef-faint); }
-.ef-dc-figure-value { font-size: 1.25rem; font-weight: 800; color: var(--ef-ink); letter-spacing: -.01em; margin-top: .25rem; font-variant-numeric: tabular-nums; }
-.ef-dc-figure-note { font-size: .72rem; color: var(--ef-muted); margin-top: .2rem; }
-
-.ef-dc-variance-card {
-    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
-}
-.ef-dc-variance-card .ef-dc-figure-value { font-size: 1.35rem; }
-@media (max-width: 575.98px) {
-    .ef-dc-variance-card { grid-column: 1 / -1; }
-}
-.ef-dc-variance-card.--pos     { border-color: rgba(184,137,62,.3);  background: rgba(184,137,62,.05); }
-.ef-dc-variance-card.--pos     .ef-dc-figure-value { color: var(--ef-gold); }
-.ef-dc-variance-card.--neg     { border-color: rgba(200,75,68,.3);   background: rgba(200,75,68,.04); }
-.ef-dc-variance-card.--neg     .ef-dc-figure-value { color: var(--ef-danger); }
-.ef-dc-variance-card.--zero    { border-color: rgba(61,115,88,.3);   background: rgba(61,115,88,.05); }
-.ef-dc-variance-card.--zero    .ef-dc-figure-value { color: var(--ef-emerald); }
-.ef-dc-variance-icon { font-size: 1.3rem; opacity: .5; flex-shrink: 0; }
-
-/* ── Attention / reconciled banner ────────────────────── */
-.ef-dc-attention {
-    display: flex; align-items: center; justify-content: space-between; gap: .85rem; flex-wrap: wrap;
-    border-radius: var(--ef-radius-sm);
-    padding: .75rem .95rem;
-    margin-bottom: .85rem;
-}
-.ef-dc-attention.--draft {
-    background: rgba(184,137,62,.06); border: 1px solid rgba(184,137,62,.22);
-}
-.ef-dc-attention.--reconciled {
-    background: rgba(61,115,88,.06); border: 1px solid rgba(61,115,88,.22);
-}
-.ef-dc-attention-text { display: flex; align-items: center; gap: .6rem; min-width: 0; }
-.ef-dc-attention-icon {
-    width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center; font-size: .95rem;
-}
-.ef-dc-attention.--draft .ef-dc-attention-icon { background: rgba(184,137,62,.14); color: var(--ef-gold); }
-.ef-dc-attention.--reconciled .ef-dc-attention-icon { background: rgba(61,115,88,.14); color: var(--ef-emerald); }
-.ef-dc-attention-title { font-size: .85rem; font-weight: 700; color: var(--ef-ink); }
-.ef-dc-attention-sub { font-size: .76rem; color: var(--ef-muted); margin-top: .05rem; }
-.ef-dc-attention .ef-btn { flex-shrink: 0; }
-
-/* ── Filter bar ───────────────────────────────────────── */
-.ef-dc-filter-bar {
-    background: var(--ef-surface);
-    border: 1px solid var(--ef-border);
-    border-radius: var(--ef-radius-sm);
-    margin-bottom: .85rem;
-}
-.ef-dc-filter-inner { align-items: flex-end; display: flex; flex-wrap: wrap; gap: .5rem .85rem; padding: .7rem .85rem; }
-.ef-dc-filter-group { display: flex; flex-direction: column; gap: .25rem; }
-.ef-dc-filter-label { color: var(--ef-faint); font-size: .64rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
-.ef-dc-filter-input, .ef-dc-filter-select {
-    background: var(--ef-surface-2); border: 1px solid var(--ef-border-strong); border-radius: 8px;
-    color: var(--ef-ink-2); font-size: .82rem; height: 38px; padding: 0 .6rem;
-}
-.ef-dc-filter-input:focus, .ef-dc-filter-select:focus { background: #fff; border-color: var(--ef-gold); box-shadow: 0 0 0 3px rgba(184,137,62,.12); outline: 0; }
-.ef-dc-filter-sep { color: var(--ef-faint); font-size: .78rem; padding-bottom: .5rem; }
-.ef-dc-filter-actions { align-items: center; display: flex; gap: .5rem; margin-left: auto; }
-.ef-dc-filter-chip {
-    align-items: center; background: rgba(184,137,62,.09); border: 1px solid rgba(184,137,62,.2);
-    border-radius: 999px; color: var(--ef-gold); display: flex; font-size: .68rem; font-weight: 700;
-    gap: .3rem; padding: .2rem .6rem;
-}
-@media (max-width: 767.98px) {
-    .ef-dc-filter-bar { display: none; }
-    .ef-dc-filter-bar.--mobile-open { display: block; }
-    .ef-dc-filter-inner { flex-direction: column; align-items: stretch; }
-    .ef-dc-filter-sep { display: none; }
-    .ef-dc-filter-input, .ef-dc-filter-select { width: 100%; min-height: 44px; }
-    .ef-dc-filter-actions { margin-left: 0; }
-}
-
-/* ── Closings list ─────────────────────────────────────── */
-.ef-dc-list {
-    background: var(--ef-surface);
-    border: 1px solid var(--ef-border);
-    border-radius: var(--ef-radius-sm);
-    overflow: hidden;
-    margin-bottom: .85rem;
-}
-.ef-dc-list-head {
-    padding: .65rem .95rem; border-bottom: 1px solid var(--ef-border);
-    display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
-}
-.ef-dc-list-title { font-size: .72rem; font-weight: 750; color: var(--ef-ink); letter-spacing: .05em; text-transform: uppercase; }
-.ef-dc-list-count { font-size: .78rem; color: var(--ef-muted); }
-
-/* Desktop column header */
-.ef-dc-col-head { display: none; }
-@media (min-width: 900px) {
-    .ef-dc-col-head {
-        display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr .9fr auto;
-        gap: .75rem; padding: .5rem .95rem; background: var(--ef-surface-2); border-bottom: 1px solid var(--ef-border);
-        font-size: .64rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ef-muted);
-    }
-    .ef-dc-col-head .num { text-align: right; }
-}
-
-.ef-dc-row {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: .3rem;
-    padding: .7rem .95rem;
-    border-bottom: 1px solid var(--ef-border);
-    position: relative;
-    transition: background .12s;
-}
-.ef-dc-row:last-child { border-bottom: none; }
-.ef-dc-row:hover { background: var(--ef-surface-2); }
-@media (min-width: 900px) {
-    .ef-dc-row { grid-template-columns: 1.3fr 1fr 1fr 1fr .9fr auto; align-items: center; gap: .75rem; padding: .6rem .95rem; }
-}
-
-.ef-dc-row-date { display: flex; align-items: center; gap: .5rem; min-width: 0; }
-.ef-dc-row-date-label { font-size: .87rem; font-weight: 700; color: var(--ef-ink); white-space: nowrap; }
-.ef-dc-row-today {
-    background: rgba(184,137,62,.12); border: 1px solid rgba(184,137,62,.25); border-radius: 5px;
-    color: var(--ef-gold); font-size: .6rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
-    padding: .12rem .4rem; flex-shrink: 0;
-}
-.ef-dc-row-status-mobile { margin-left: auto; }
-@media (min-width: 900px) { .ef-dc-row-status-mobile { display: none; } }
-
-.ef-dc-row-figure { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; gap: .5rem; }
-.ef-dc-row-figure .k { font-size: .72rem; font-weight: 600; color: var(--ef-muted); }
-.ef-dc-row-figure .v { font-size: .87rem; font-weight: 700; color: var(--ef-ink); font-variant-numeric: tabular-nums; }
-@media (min-width: 900px) {
-    .ef-dc-row-figure { flex-direction: column; text-align: right; }
-    .ef-dc-row-figure .k { display: none; }
-}
-
-.ef-dc-row-variance .v { font-weight: 800; }
-.ef-dc-row-variance.--pos .v  { color: var(--ef-gold); }
-.ef-dc-row-variance.--neg .v  { color: var(--ef-danger); }
-.ef-dc-row-variance.--zero .v { color: var(--ef-emerald); }
-
-.ef-dc-row-status { display: none; }
-@media (min-width: 900px) { .ef-dc-row-status { display: flex; align-items: center; } }
-
-.ef-dc-row-meta { font-size: .72rem; color: var(--ef-faint); margin-top: .1rem; }
-@media (min-width: 900px) { .ef-dc-row-meta { display: none; } }
-
-.ef-dc-row-actions { display: flex; gap: .4rem; align-items: center; position: relative; z-index: 2; }
-.ef-dc-row-actions .ef-btn { min-height: 36px; font-size: .78rem; padding: 0 .65rem; }
-@media (max-width: 899.98px) {
-    .ef-dc-row-actions { margin-top: .3rem; }
-    .ef-dc-row-actions .ef-btn { flex: 1; justify-content: center; min-height: 40px; }
-    .ef-dc-row-actions .dropdown { flex-shrink: 0; }
-    .ef-dc-row-actions .dropdown .ef-btn { flex: none; width: 44px; }
-}
-
-/* Pagination */
-.ef-dc-pagination { display: flex; justify-content: center; margin-top: 1rem; }
-.ef-dc-pagination .pagination { gap: 4px; margin: 0; }
-.ef-dc-pagination .page-link {
-    background: var(--ef-surface); border: 1px solid var(--ef-border); border-radius: 8px !important;
-    color: var(--ef-ink-2); font-size: .8rem; font-weight: 650; height: 36px; line-height: 36px; min-width: 36px; padding: 0 10px; text-align: center;
-}
-.ef-dc-pagination .active .page-link { background: var(--ef-ink); border-color: var(--ef-ink); color: #fffdfa; }
-.ef-dc-pagination .disabled .page-link { opacity: .38; }
-
-/* Modal (reused) */
-.ef-dc-modal .modal-content { background: #fffdfa; border: 1px solid var(--ef-border); border-radius: 16px; }
-.ef-dc-modal .modal-header, .ef-dc-modal .modal-footer { border-color: var(--ef-border); padding: 1rem 1.2rem; }
-.ef-dc-modal .modal-body { padding: 1.2rem; }
-.ef-dc-modal .modal-title { color: var(--ef-ink); font-size: .92rem; font-weight: 750; }
-
-/* Mobile sticky bar */
-.ef-dc-mobile-bar {
-    backdrop-filter: blur(18px) saturate(160%);
-    background: rgba(255,253,250,.94);
-    border-top: 1px solid var(--ef-border);
-    bottom: 0; display: none; gap: .5rem; grid-template-columns: 1fr 1fr auto;
-    left: 0; padding: .6rem .85rem calc(.6rem + env(safe-area-inset-bottom));
-    position: fixed; right: 0; z-index: 1040;
-}
-@media (max-width: 767.98px) { .ef-dc-mobile-bar { display: grid; } }
-
-@media print {
-    .ef-dc-filter-bar, .ef-dc-actions, .ef-dc-mobile-bar, .ef-dc-row-actions { display: none !important; }
-}
+.dx-empty{padding:36px 16px;text-align:center;color:var(--ef-muted);font-size:.9rem;border-top:1px solid var(--ef-border)}
+.dx-empty .bi-calendar-check{display:block;font-size:2rem;color:var(--ef-faint);margin-bottom:6px}
+.dx-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--ef-border);font-size:.8rem;color:var(--ef-muted)}
+.dx-foot nav{overflow-x:auto;max-width:100%}
+/* phone action bar */
+.dx-mbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:1040;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--ef-surface);border-top:1px solid var(--ef-border)}
+@media (max-width:767.98px){.dx-mbar{display:grid}.dx-mbar .dx-btn{padding-left:8px;padding-right:8px}.dx-mbar #mobileFilterBtn{width:44px}}
+/* modals */
+.dx-modal .modal-content{background:var(--ef-surface);border:1px solid var(--ef-border);border-radius:16px}
+.dx-modal .modal-title{color:var(--ef-ink);font-size:.95rem;font-weight:750}
+.dx-lab{display:block;margin-bottom:6px;font-size:.76rem;font-weight:700;color:var(--ef-muted)}
+.dx-in{width:100%;height:44px;padding:0 12px;font-size:16px;border:1px solid var(--ef-border);border-radius:10px;background:var(--ef-surface);color:var(--ef-ink)}
+@media print{.dx-acts,.dx-f,.dx-do,.dx-mbar,.dx-tabs{display:none!important}}
 </style>
 @endpush
 
-<div class="ef-dc-shell">
-
-    {{-- ═══ HEADER ══════════════════════════════════════════════════════════ --}}
-    <div class="ef-dc-header">
-        <div>
-            <div class="ef-dc-eyebrow d-none d-md-block">End-of-Day Financial Operations</div>
-            <div class="ef-dc-title">Daily Closing</div>
-            <div class="ef-dc-sub">
-                <span class="d-md-none">Daily reconciliation</span>
-                <span class="d-none d-md-inline">Review and reconcile daily expenses and payments</span>
+<div class="dx">
+    <header class="dx-hero">
+        <div class="dx-top">
+            <span class="dx-ic" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
+            <div class="dx-h">
+                <h1>Daily Closing</h1>
+                <p>@if($todayClosed)<i class="bi bi-check2-circle"></i> Today is closed @else<b>Today is not closed yet</b>@endif · check each day's spending against what was paid</p>
+            </div>
+            <div class="dx-acts">
+                @if(! $todayClosed)<a href="{{ route('admin.daily-closings.create') }}" class="dx-btn --gold"><i class="bi bi-calendar-check"></i> Close Today</a>@endif
+                <button type="button" class="dx-btn" data-bs-toggle="modal" data-bs-target="#pastDateModal"><i class="bi bi-calendar-plus"></i> Past Date</button>
+                <button type="button" class="dx-btn" onclick="window.print()" title="Print" aria-label="Print"><i class="bi bi-printer"></i></button>
             </div>
         </div>
-        <div class="ef-dc-header-right">
-            <span class="ef-dc-status-pill {{ $todayClosed ? '--closed' : '--open' }}">
-                <span class="dot"></span>
-                {{ $todayClosed ? 'Today closed' : 'Today awaiting closure' }}
-            </span>
-            <div class="ef-dc-actions">
-                @if(!$todayClosed)
-                    <a href="{{ route('admin.daily-closings.create') }}" class="ef-btn ef-btn-dark">
-                        <i class="bi bi-calendar-check"></i> Close Today
-                    </a>
-                @endif
-                <button class="ef-btn" data-bs-toggle="modal" data-bs-target="#pastDateModal">
-                    <i class="bi bi-calendar-plus"></i> Past Date
-                </button>
-                <button class="ef-btn" onclick="window.print()" title="Print Summary" aria-label="Print summary">
-                    <i class="bi bi-printer"></i>
-                </button>
-            </div>
+        <div class="dx-k">
+            <div><strong>{{ $rs($summary['expense_total']) }}</strong><span>Expenses · {{ $summary['total_count'] }} {{ Str::plural('closing', $summary['total_count']) }}</span></div>
+            <div><strong>{{ $rs($summary['payment_total']) }}</strong><span>Payments made</span></div>
+            <div data-v="{{ $vTone }}"><strong>{{ $rs(abs($variance)) }}</strong><span>Difference · {{ $vNote }}</span></div>
+            <a href="{{ $tab('draft') }}" class="{{ $drafts ? '--gold' : '' }}"><strong>{{ $drafts }}</strong><span>{{ $drafts ? Str::plural('draft', $drafts).' to review →' : 'no drafts to review' }}</span></a>
         </div>
-    </div>
+    </header>
 
-    {{-- ═══ RECONCILIATION STRIP ═══════════════════════════════════════════════ --}}
-    @php
-        $variance      = $summary['variance'];
-        $varClass      = $variance > 0.005  ? '--pos' : ($variance < -0.005 ? '--neg' : '--zero');
-        $varianceNote  = $variance > 0.005  ? 'Outstanding balance'
-                       : ($variance < -0.005 ? 'Overpaid' : 'Balanced');
-        $varianceIcon  = $variance > 0.005  ? 'bi-exclamation-circle'
-                       : ($variance < -0.005 ? 'bi-arrow-down-circle' : 'bi-check-circle');
-    @endphp
-    <div class="ef-dc-strip">
-        <div class="ef-dc-figure">
-            <div class="ef-dc-figure-label">Total Expenses</div>
-            <div class="ef-dc-figure-value">₹{{ number_format($summary['expense_total'], 2) }}</div>
-            <div class="ef-dc-figure-note">{{ $summary['total_count'] }} {{ Str::plural('closing', $summary['total_count']) }} in view</div>
+    {{-- Was each recent day closed? Tap a day to open it, or to close it. --}}
+    <section class="dx-panel" aria-label="Last 14 days">
+        <div class="dx-ph"><h2>Last 14 days</h2>
+            @if($missed)<span class="--bad"><i class="bi bi-exclamation-circle"></i> {{ $missed }} {{ Str::plural('day', $missed) }} with money moved but not closed</span>
+            @else<span>No day with money movement was missed</span>@endif
+            <span>Tap a day to open or close it</span></div>
+        <div class="dx-days">
+            @foreach($days as $d)
+                @php
+                    $c = $d['closing']; $moved = $d['spent'] > 0 || $d['paid'] > 0; $isToday = $d['date']->isToday();
+                    [$s, $ic, $say] = match (true) {
+                        $c && $c->isDraft() => ['draft', 'bi-pencil-square', 'Draft'],
+                        (bool) $c => ['done', 'bi-check-circle-fill', ucfirst($c->status)],
+                        $moved && ! $isToday => ['missed', 'bi-exclamation-circle-fill', $rs0(max($d['spent'], $d['paid']))],
+                        $moved => ['open', 'bi-circle', $rs0(max($d['spent'], $d['paid']))],
+                        default => ['open', 'bi-dash', $isToday ? 'Open' : 'No money'],
+                    };
+                    $full = $d['date']->format('D d M Y').': '.($c ? ucfirst($c->status) : ($moved ? 'not closed, expenses '.$rs($d['spent']).', payments '.$rs($d['paid']) : 'not closed, no expenses or payments'));
+                @endphp
+                <a class="dx-day {{ $isToday ? '--today' : '' }}" data-s="{{ $s }}" title="{{ $full }}" aria-label="{{ $full }}"
+                   href="{{ $c ? route($c->canEdit() ? 'admin.daily-closings.edit' : 'admin.daily-closings.show', $c) : route('admin.daily-closings.create', $isToday ? [] : ['date' => $d['date']->toDateString()]) }}">
+                    <small>{{ $isToday ? 'Today' : $d['date']->format('D') }}</small><b>{{ $d['date']->format('d') }}</b><i class="bi {{ $ic }}"></i><em>{{ $say }}</em></a>
+            @endforeach
         </div>
-        <div class="ef-dc-figure">
-            <div class="ef-dc-figure-label">Total Payments</div>
-            <div class="ef-dc-figure-value">₹{{ number_format($summary['payment_total'], 2) }}</div>
-            <div class="ef-dc-figure-note">Disbursed this period</div>
-        </div>
-        <div class="ef-dc-figure ef-dc-variance-card {{ $varClass }}">
-            <div>
-                <div class="ef-dc-figure-label">Net Variance</div>
-                <div class="ef-dc-figure-value">₹{{ number_format(abs($variance), 2) }}</div>
-                <div class="ef-dc-figure-note">{{ $varianceNote }}</div>
-            </div>
-            <i class="bi {{ $varianceIcon }} ef-dc-variance-icon"></i>
-        </div>
-    </div>
+    </section>
 
-    {{-- ═══ ATTENTION / RECONCILED BANNER ═════════════════════════════════════ --}}
-    @if($summary['total_count'] > 0)
-        @if($summary['draft_count'] > 0)
-            <div class="ef-dc-attention --draft">
-                <div class="ef-dc-attention-text">
-                    <div class="ef-dc-attention-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
-                    <div>
-                        <div class="ef-dc-attention-title">{{ $summary['draft_count'] }} {{ Str::plural('closing', $summary['draft_count']) }} needs review</div>
-                        <div class="ef-dc-attention-sub">{{ $summary['verified_count'] }} verified · {{ $summary['closed_count'] }} finalized</div>
-                    </div>
-                </div>
-                <a href="{{ route('admin.daily-closings.index', array_merge(request()->except('status'), ['status' => 'draft'])) }}" class="ef-btn ef-btn-dark">
-                    Review Drafts <i class="bi bi-arrow-right"></i>
-                </a>
-            </div>
-        @else
-            <div class="ef-dc-attention --reconciled">
-                <div class="ef-dc-attention-text">
-                    <div class="ef-dc-attention-icon"><i class="bi bi-check-circle-fill"></i></div>
-                    <div>
-                        <div class="ef-dc-attention-title">All closings verified</div>
-                        <div class="ef-dc-attention-sub">{{ $summary['verified_count'] }} verified · {{ $summary['closed_count'] }} finalized</div>
-                    </div>
-                </div>
-            </div>
-        @endif
-    @endif
-
-    {{-- ═══ FILTER BAR ═══════════════════════════════════════════════════════ --}}
-    <div class="ef-dc-filter-bar" id="filterBar">
-        <form method="GET" class="ef-dc-filter-inner">
-
-            <div class="ef-dc-filter-group">
-                <label class="ef-dc-filter-label">From</label>
-                <input type="date" name="from" class="ef-dc-filter-input"
-                       value="{{ request('from') }}" max="{{ today()->toDateString() }}">
-            </div>
-
-            <div class="ef-dc-filter-sep">—</div>
-
-            <div class="ef-dc-filter-group">
-                <label class="ef-dc-filter-label">To</label>
-                <input type="date" name="to" class="ef-dc-filter-input"
-                       value="{{ request('to') }}" max="{{ today()->toDateString() }}">
-            </div>
-
-            <div class="ef-dc-filter-group">
-                <label class="ef-dc-filter-label">Status</label>
-                <select name="status" class="ef-dc-filter-select">
-                    <option value="">All statuses</option>
-                    <option value="draft"    {{ request('status') === 'draft'    ? 'selected' : '' }}>Draft</option>
-                    <option value="verified" {{ request('status') === 'verified' ? 'selected' : '' }}>Verified</option>
-                    <option value="closed"   {{ request('status') === 'closed'   ? 'selected' : '' }}>Closed</option>
-                </select>
-            </div>
-
-            <div class="ef-dc-filter-group">
-                <label class="ef-dc-filter-label">Created By</label>
-                <select name="created_by" class="ef-dc-filter-select">
-                    <option value="">All users</option>
-                    @foreach($adminUsers as $u)
-                        <option value="{{ $u->id }}" {{ request('created_by') == $u->id ? 'selected' : '' }}>
-                            {{ $u->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="ef-dc-filter-actions">
-                @if(request()->hasAny(['from','to','status','created_by']))
-                    <span class="ef-dc-filter-chip"><i class="bi bi-funnel-fill"></i> Filtered</span>
-                    <a href="{{ route('admin.daily-closings.index') }}" class="ef-btn" title="Clear filters">
-                        <i class="bi bi-x"></i> Reset
-                    </a>
-                @endif
-                <button type="submit" class="ef-btn ef-btn-dark">
-                    <i class="bi bi-funnel"></i> Apply
-                </button>
-            </div>
-
-        </form>
-    </div>
-
-    {{-- ═══ CLOSINGS LIST ═════════════════════════════════════════════════════ --}}
-    <div class="ef-dc-list">
-
-        <div class="ef-dc-list-head">
-            <span class="ef-dc-list-title">Reconciliation Entries</span>
-            <span class="ef-dc-list-count">
-                {{ $closings->total() }} {{ Str::plural('record', $closings->total()) }}
-                @if($closings->total() > 0)
-                    · showing {{ $closings->firstItem() }}–{{ $closings->lastItem() }}
-                @endif
-            </span>
+    <section class="dx-panel dx-list" aria-label="Closings">
+        <div class="dx-bar">
+            <nav class="dx-tabs" aria-label="Status">
+                @foreach($tabs as $k => [$l, $n])<a href="{{ $tab($k) }}" class="{{ $status === $k ? '--on' : '' }}" @if($status === $k) aria-current="page" @endif>{{ $l }} <b>{{ $n }}</b></a>@endforeach
+            </nav>
+            <form method="GET" class="dx-f {{ $keep ? '--open' : '' }}" id="filterBar">
+                @if($status)<input type="hidden" name="status" value="{{ $status }}">@endif
+                <label>From<input type="date" name="from" value="{{ request('from') }}" max="{{ today()->toDateString() }}"></label>
+                <label>To<input type="date" name="to" value="{{ request('to') }}" max="{{ today()->toDateString() }}"></label>
+                <label class="--who">Created by<select name="created_by"><option value="">All users</option>
+                    @foreach($adminUsers as $u)<option value="{{ $u->id }}" @selected(request('created_by') == $u->id)>{{ $u->name }}</option>@endforeach</select></label>
+                <button type="submit" class="dx-btn --main" style="min-height:40px">Apply</button>
+                @if($keep)<a href="{{ route('admin.daily-closings.index', array_filter(['status' => $status])) }}" class="dx-btn" style="min-height:40px">Reset</a>@endif
+            </form>
         </div>
 
         @if($closings->isNotEmpty())
-        <div class="ef-dc-col-head">
-            <span>Date</span>
-            <span class="num">Expenses</span>
-            <span class="num">Payments</span>
-            <span class="num">Variance</span>
-            <span>Status</span>
-            <span></span>
-        </div>
+            <div class="dx-th" aria-hidden="true"><span>Date</span><span class="r">Expenses</span><span class="r">Payments</span><span class="r">Difference</span><span>Status</span><span>Last change</span><span class="r">Action</span></div>
         @endif
-
         @forelse($closings as $closing)
-        @php
-            $tones     = ['draft' => 'neutral', 'verified' => 'emerald', 'closed' => 'bluegray'];
-            $tone      = $tones[$closing->status] ?? 'neutral';
-            $rowVar    = (float) $closing->expense_total - (float) $closing->payment_total;
-            $rowVarCls = $rowVar > 0.005 ? '--pos' : ($rowVar < -0.005 ? '--neg' : '--zero');
-        @endphp
-
-        <div class="ef-dc-row">
-            <div class="ef-dc-row-date">
-                <span class="ef-dc-row-date-label">{{ $closing->date->format('d M Y') }}</span>
-                @if($closing->date->isToday())<span class="ef-dc-row-today">Today</span>@endif
-                <span class="ef-dc-row-status-mobile"><x-premium.chip :tone="$tone">{{ ucfirst($closing->status) }}</x-premium.chip></span>
+            @php
+                $var = (float) $closing->expense_total - (float) $closing->payment_total;
+                [$vt, $vn] = $var > 0.005 ? ['pos', 'to be paid'] : ($var < -0.005 ? ['neg', 'overpaid'] : ['zero', 'balanced']);
+                $who = $closing->updater ?? $closing->creator;
+                $when = ($closing->updater ? $closing->updated_at : $closing->created_at)->timezone($tz);
+            @endphp
+            <div class="dx-row" data-s="{{ $closing->status }}">
+                <a class="dx-date" href="{{ route('admin.daily-closings.show', $closing) }}"><b>{{ $closing->date->format('d M Y') }}</b><small>{{ $closing->date->isToday() ? 'Today' : $closing->date->format('l') }} · {{ $closing->expense_count }} {{ Str::plural('expense', $closing->expense_count) }}</small></a>
+                <div class="dx-figs">
+                    <div class="dx-n"><i>Expenses</i><span>{{ $rs($closing->expense_total) }}</span></div>
+                    <div class="dx-n"><i>Payments</i><span>{{ $rs($closing->payment_total) }}</span></div>
+                    <div class="dx-n" data-v="{{ $vt }}"><i>Difference</i><span>{{ $var < -0.005 ? '−' : '' }}{{ $rs(abs($var)) }}</span><small>{{ $vn }}</small></div>
+                </div>
+                <div class="dx-st"><x-premium.chip :tone="$tones[$closing->status] ?? 'neutral'">{{ ucfirst($closing->status) }}</x-premium.chip></div>
+                <div class="dx-by"><span>{{ $who?->name ?? '—' }}</span><i> · </i><span>{{ $when->format('d M, h:i A') }}</span></div>
+                <div class="dx-do">
+                    @if($closing->canEdit())
+                        <a href="{{ route('admin.daily-closings.edit', $closing) }}" class="dx-btn --sm --main"><i class="bi bi-pencil-square"></i> Review</a>
+                        <div class="dropdown">
+                            <button type="button" class="dx-btn --sm" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions" title="More actions"><i class="bi bi-three-dots"></i></button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="border-color:var(--ef-border);border-radius:12px;min-width:170px;font-size:.86rem">
+                                <li><a class="dropdown-item" href="{{ route('admin.daily-closings.show', $closing) }}"><i class="bi bi-eye me-2"></i> View details</a></li>
+                                <li><form method="POST" action="{{ route('admin.daily-closings.recalculate', $closing) }}">@csrf @method('PATCH')
+                                    <button type="submit" class="dropdown-item"><i class="bi bi-arrow-repeat me-2"></i> Recalculate</button></form></li>
+                                @if($closing->canDelete())
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><button type="button" class="dropdown-item" style="color:var(--ef-danger)" data-bs-toggle="modal" data-bs-target="#deleteModal{{ $closing->id }}"><i class="bi bi-trash me-2"></i> Delete</button></li>
+                                @endif
+                            </ul>
+                        </div>
+                    @else
+                        <a href="{{ route('admin.daily-closings.show', $closing) }}" class="dx-btn --sm"><i class="bi bi-eye"></i> View</a>
+                    @endif
+                </div>
             </div>
-
-            <div class="ef-dc-row-figure">
-                <span class="k">Expenses</span>
-                <span class="v">₹{{ number_format($closing->expense_total, 2) }}</span>
-            </div>
-
-            <div class="ef-dc-row-figure">
-                <span class="k">Payments</span>
-                <span class="v">₹{{ number_format($closing->payment_total, 2) }}</span>
-            </div>
-
-            <div class="ef-dc-row-figure ef-dc-row-variance {{ $rowVarCls }}">
-                <span class="k">Variance</span>
-                <span class="v">@if($rowVar < -0.005)−@endif₹{{ number_format(abs($rowVar), 2) }}</span>
-            </div>
-
-            <div class="ef-dc-row-status">
-                <x-premium.chip :tone="$tone">{{ ucfirst($closing->status) }}</x-premium.chip>
-            </div>
-
-            <div class="ef-dc-row-actions">
-                @if($closing->canEdit())
-                    <a href="{{ route('admin.daily-closings.edit', $closing) }}" class="ef-btn ef-btn-dark">
-                        <i class="bi bi-pencil-square"></i> Review &amp; Edit
-                    </a>
-                @else
-                    <a href="{{ route('admin.daily-closings.show', $closing) }}" class="ef-btn">
-                        <i class="bi bi-eye"></i> View Details
-                    </a>
-                @endif
-
-                @if($closing->canEdit())
-                    <div class="dropdown">
-                        <button class="ef-btn ef-btn-icon" data-bs-toggle="dropdown"
-                                aria-expanded="false" aria-label="More actions" title="More actions">
-                            <i class="bi bi-three-dots"></i>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end shadow-sm"
-                            style="border-color:var(--ef-border);border-radius:12px;min-width:170px">
-                            <li>
-                                <a class="dropdown-item" style="font-size:.84rem" href="{{ route('admin.daily-closings.show', $closing) }}">
-                                    <i class="bi bi-eye me-2 opacity-60"></i> View Details
-                                </a>
-                            </li>
-                            <li>
-                                <form method="POST" action="{{ route('admin.daily-closings.recalculate', $closing) }}">
-                                    @csrf @method('PATCH')
-                                    <button type="submit" class="dropdown-item" style="font-size:.84rem">
-                                        <i class="bi bi-arrow-repeat me-2 opacity-60"></i> Recalculate
-                                    </button>
-                                </form>
-                            </li>
-                            @if($closing->canDelete())
-                                <li><hr class="dropdown-divider"></li>
-                                <li>
-                                    <button class="dropdown-item" style="color:var(--ef-danger);font-size:.84rem"
-                                            data-bs-toggle="modal" data-bs-target="#deleteModal{{ $closing->id }}">
-                                        <i class="bi bi-trash me-2 opacity-70"></i> Delete
-                                    </button>
-                                </li>
-                            @endif
-                        </ul>
-                    </div>
-                @endif
-            </div>
-
-            <div class="ef-dc-row-meta">
-                {{ $closing->expense_count }} {{ Str::plural('expense', $closing->expense_count) }}
-                &nbsp;·&nbsp;
-                @if($closing->updater)
-                    Updated {{ $closing->updated_at->format('d M, h:i A') }} by {{ $closing->updater->name }}
-                @else
-                    Created {{ $closing->created_at->format('d M, h:i A') }} by {{ $closing->creator->name }}
-                @endif
-            </div>
-        </div>
-
         @empty
-
-        <div class="ef-empty-state">
-            <div class="ef-empty-orb"><i class="bi bi-calendar-check"></i></div>
-            <h3 style="color:var(--ef-ink);font-size:1.05rem;font-weight:750;margin:0 0 6px">
-                No daily closings yet
-            </h3>
-            <p style="color:var(--ef-muted);font-size:.86rem;margin:0 0 18px;max-width:320px;line-height:1.6">
-                Create a closing to reconcile today's expenses and payments.
-            </p>
-            @if(!$todayClosed)
-                <a href="{{ route('admin.daily-closings.create') }}" class="ef-btn ef-btn-dark">
-                    <i class="bi bi-plus-lg"></i> Create Closing
-                </a>
-            @endif
-        </div>
-
+            <div class="dx-empty"><i class="bi bi-calendar-check"></i>
+                @if($keep || $status) No closings match. <a href="{{ route('admin.daily-closings.index') }}">Show all</a>
+                @else No daily closings yet. Close a day to compare what was spent with what was paid.@endif</div>
         @endforelse
-    </div>
-
-    {{-- Pagination --}}
-    @if($closings->hasPages())
-        <div class="ef-dc-pagination">{{ $closings->links() }}</div>
-    @endif
-
+        @if($closings->total())
+            <div class="dx-foot"><span>Showing {{ $closings->firstItem() }}–{{ $closings->lastItem() }} of {{ $closings->total() }}</span>@if($closings->hasPages()){{ $closings->links() }}@endif</div>
+        @endif
+    </section>
 </div>
 
-{{-- ═══ MOBILE STICKY BAR ════════════════════════════════════════════════ --}}
-<div class="ef-dc-mobile-bar">
-    @if(!$todayClosed)
-        <a href="{{ route('admin.daily-closings.create') }}" class="ef-btn ef-btn-dark" style="justify-content:center">
-            <i class="bi bi-calendar-check"></i> Close Today
-        </a>
-    @else
-        <div></div>
-    @endif
-    <button class="ef-btn" data-bs-toggle="modal" data-bs-target="#pastDateModal"
-            style="justify-content:center">
-        <i class="bi bi-calendar-plus"></i> Past Date
-    </button>
-    <button class="ef-btn ef-btn-icon" id="mobileFilterBtn" title="Filter" aria-label="Toggle filters">
-        <i class="bi bi-funnel"></i>
-        @if(request()->hasAny(['from','to','status','created_by']))
-            <span style="position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ef-gold);"></span>
-        @endif
-    </button>
+{{-- phone: main actions stay in reach --}}
+<div class="dx-mbar">
+    @if(! $todayClosed)<a href="{{ route('admin.daily-closings.create') }}" class="dx-btn --main"><i class="bi bi-calendar-check"></i> Close Today</a>@else<span></span>@endif
+    <button type="button" class="dx-btn" data-bs-toggle="modal" data-bs-target="#pastDateModal"><i class="bi bi-calendar-plus"></i> Past Date</button>
+    <button type="button" class="dx-btn" id="mobileFilterBtn" aria-label="Show filters"><i class="bi {{ $keep ? 'bi-x-lg' : 'bi-funnel' }}"></i></button>
 </div>
 
 {{-- ═══ DELETE MODALS ══════════════════════════════════════════════════════ --}}
 @foreach($closings as $closing)
     @if($closing->canDelete())
-    <div class="modal fade ef-dc-modal" id="deleteModal{{ $closing->id }}" tabindex="-1">
+    <div class="modal fade dx-modal" id="deleteModal{{ $closing->id }}" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-sm">
             <div class="modal-content">
                 <div class="modal-header border-0">
@@ -592,7 +274,7 @@
 @endforeach
 
 {{-- ═══ PAST DATE MODAL ══════════════════════════════════════════════════ --}}
-<div class="modal fade ef-dc-modal" id="pastDateModal" tabindex="-1">
+<div class="modal fade dx-modal" id="pastDateModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content">
             <div class="modal-header border-0">
@@ -607,10 +289,9 @@
                     Select a past date to create its daily closing record.
                 </p>
                 <div>
-                    <label class="ef-dc-filter-label d-block mb-2">Select Date</label>
-                    <input type="date" id="pastDateInput" class="ef-dc-filter-input w-100"
-                           style="height:44px;font-size:.9rem"
-                           max="{{ today()->subDay()->toDateString() }}" required>
+                    <label class="dx-lab">Select Date</label>
+                    <input type="date" id="pastDateInput" class="dx-in"
+                                                      max="{{ today()->subDay()->toDateString() }}" required>
                     <div style="color:var(--ef-faint);font-size:.74rem;margin-top:7px">
                         Future dates are not allowed.
                     </div>
@@ -653,8 +334,8 @@
 
     if (mobileFilterBtn && filterBar) {
         mobileFilterBtn.addEventListener('click', function () {
-            filterBar.classList.toggle('--mobile-open');
-            const open = filterBar.classList.contains('--mobile-open');
+            const open = filterBar.classList.toggle('--open');
+            if (open) filterBar.scrollIntoView({ behavior: 'smooth', block: 'center' });
             this.querySelector('i').className = open ? 'bi bi-x-lg' : 'bi bi-funnel';
         });
     }

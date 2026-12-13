@@ -4,7 +4,7 @@
 @push('styles')
 <style>
 /* Material requests workspace — queue strip, toolbar, data table (cards on phones), rail. Same language as Store home / Purchases. */
-.mw{display:flex;flex-direction:column;gap:14px;max-width:1600px}
+.mw{display:flex;flex-direction:column;gap:14px;max-width:none}
 .mw-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;padding-bottom:12px;border-bottom:1px solid var(--ef-border)}
 .mw-title{flex:1 1 240px;min-width:0}
 .mw-title h1{margin:0;font-size:1.45rem;font-weight:800;letter-spacing:-.02em;color:var(--ef-ink)}
@@ -37,6 +37,7 @@
 .mw-life i{width:14px;height:4px;border-radius:2px;background:var(--ef-border)}
 .mw-life i.--on{background:var(--tone,var(--ef-emerald))}
 .mw-st{align-items:center}
+@media (max-width:359.98px){.mw-hero-ic{display:none}}
 /* queue strip = tabs */
 .mw-q{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);overflow:hidden;box-shadow:0 1px 2px rgba(19,17,16,.04)}
 @media (min-width:900px){.mw-q{grid-template-columns:repeat(var(--n),minmax(0,1fr))}}
@@ -69,7 +70,10 @@
 /* body */
 .mw-body{display:grid;gap:14px}
 @media (min-width:1600px){.mw-body{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.mw-rail{position:sticky;top:76px}}
-@media (min-width:900px) and (max-width:1599.98px){.mw-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+/* below the table (laptop, tablet): one strip across the full width instead of a narrow card */
+@media (min-width:700px) and (max-width:1599.98px){.mw-rail .mw-card-b{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 16px}.mw-rail .mw-up{border-top:0}}
+/* big screens: title, flow and button share one line */
+@media (min-width:1500px){.mw-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:22px}.mw-hero-t{display:contents}.mw-hero-t>div{flex:none}.mw-hero{grid-template-columns:auto auto minmax(0,1fr) auto}.mw-pipe{order:1}.mw-hero-t>.mw-btn{order:2}}
 .mw-panel{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);box-shadow:0 1px 2px rgba(19,17,16,.04);min-width:0;overflow:hidden;border-top:3px solid var(--acc,var(--ef-gold))}
 
 /* toolbar */
@@ -152,6 +156,12 @@
   .mw-c-due,.mw-c-items,.mw-c-ppl,.mw-c-who{display:block}
   .mw-mmeta{display:none}
 }
+/* laptop: the reason is a quiet second line under the row, not a separate box — twice as many requests fit */
+@media (min-width:1200px){
+  .mw-row{padding:9px 14px;gap:3px 12px}
+  .mw-attn{grid-column:1/-2;margin:0 0 0 46px;padding:0;background:none;font-size:.78rem;color:var(--ef-ink-2)}
+  .mw-row.--attn .mw-act{grid-row:1/3;grid-column:-2}
+}
 @media (max-width:399.98px){.mw-st,.mw-mmeta{padding-left:0}}
 .mw-empty{padding:40px 16px;text-align:center;color:var(--ef-muted);font-size:.9rem}
 .mw-empty .bi{display:block;font-size:2rem;color:var(--ef-faint);margin-bottom:6px}
@@ -170,7 +180,7 @@
 .mw-up{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--ef-border);color:var(--ef-ink);text-decoration:none}
 .mw-up:first-child{border-top:0}
 .mw-up:hover .mw-t{text-decoration:underline}
-.mw-when{flex:0 0 auto;width:48px;text-align:center;border-radius:9px;padding:4px 0;background:var(--ef-bg-subtle);line-height:1.15}
+.mw-when{flex:0 0 auto;width:58px;text-align:center;border-radius:9px;padding:4px 0;background:var(--ef-bg-subtle);line-height:1.15}
 .mw-when b{display:block;font-size:.74rem;font-weight:800}
 .mw-when span{font-size:.66rem;color:var(--ef-muted)}
 .mw-when.--today{background:color-mix(in srgb,var(--ef-gold) 18%,transparent)}
@@ -341,7 +351,7 @@
                     @endif
                     <div class="mw-st">
                         @include('inventory._status', ['label' => $r->statusLabel(), 'tone' => $tone])
-                        @if($r->reconciliation_status === 'pending_review')<span class="ic-chip ic-chip--warn"><i class="bi bi-clipboard-data"></i> Usage review</span>@endif
+                        @if(! $attn && $r->reconciliation_status === 'pending_review')<span class="ic-chip ic-chip--warn"><i class="bi bi-clipboard-data"></i> Usage review</span>@endif
                         @php $stage = ['draft' => 0, 'submitted' => 1, 'approved' => 2, 'issued' => 3, 'reconciled' => 4][$r->status] ?? null; @endphp
                         @if($stage !== null)<span class="mw-life" title="Requested → Approved → Handed over → Usage recorded" aria-hidden="true">@for($k = 1; $k <= 4; $k++)<i class="{{ $k <= $stage ? '--on' : '' }}"></i>@endfor</span>@endif
                     </div>
@@ -386,7 +396,7 @@
                             @php $d = $r->required_date; @endphp
                             <a class="mw-up" href="{{ route('inventory.material-requests.show', $r) }}">
                                 @php $late = $d->lt(today()); @endphp
-                                <span class="mw-when {{ $late ? '--late' : ($d->isToday() ? '--today' : '') }}"><b>{{ $late ? 'Late' : ($d->isToday() ? 'Today' : ($d->isTomorrow() ? 'Tmrw' : $d->format('D'))) }}</b><span>{{ $r->required_time ? \Carbon\Carbon::parse($r->required_time)->format('h:i A') : $d->format('d M') }}</span></span>
+                                <span class="mw-when {{ $late ? '--late' : ($d->isToday() ? '--today' : '') }}"><b>{{ $late ? 'Late' : ($d->isToday() ? 'Today' : ($d->isTomorrow() ? 'Tmrw' : $d->format('D'))) }}</b><span>{{ $r->required_time && ! $late ? \Carbon\Carbon::parse($r->required_time)->format('h:i A') : $d->format('d M') }}</span></span>
                                 <span class="mw-what-b"><span class="mw-t">{{ $r->preparation_name ?: $r->forLabel() }}</span><span class="mw-s">{{ $r->statusLabel() }}@if($r->guest_count) · {{ $r->guest_count }} people @endif</span></span>
                             </a>
                         @empty

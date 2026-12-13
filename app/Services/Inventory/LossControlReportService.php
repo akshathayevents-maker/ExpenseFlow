@@ -36,6 +36,29 @@ class LossControlReportService
         'cost-per-guest' => 'Food cost per guest',
     ];
 
+    /** Report picker: how the reports are grouped on screen. */
+    public const GROUPS = [
+        'Purchases' => ['daily-purchases', 'monthly-purchases', 'supplier-purchases', 'price-history'],
+        'Kitchen use' => ['material-issues', 'meal-consumption', 'hall-consumption', 'expected-vs-actual', 'cost-per-guest', 'employee-requests'],
+        'Stock & loss' => ['movements', 'wastage', 'adjustments', 'reconciliation'],
+    ];
+
+    /**
+     * How the generic report screen presents a report. "sum": columns that may be added up (never rates,
+     * percentages or quantities in mixed units). "chart": [label column, value column].
+     */
+    public const LAYOUT = [
+        'daily-purchases' => ['sum' => ['bills', 'lines', 'amount', 'received'], 'chart' => ['date', 'amount']],
+        'monthly-purchases' => ['sum' => ['bills', 'lines', 'amount', 'received'], 'chart' => ['month', 'amount']],
+        'supplier-purchases' => ['sum' => ['bills', 'lines', 'amount', 'received']],
+        'meal-consumption' => ['sum' => ['cost', 'wasted_value', 'unexplained_value']],
+        'hall-consumption' => ['sum' => ['cost', 'revenue', 'wasted_value', 'unexplained_value']],
+        'wastage' => ['sum' => ['value']],
+        'employee-requests' => ['sum' => ['requests', 'unlinked', 'value', 'wasted_value', 'unexplained_value']],
+        'reconciliation' => ['sum' => ['out_value', 'unexplained_value']],
+        'cost-per-guest' => ['sum' => ['meals', 'events', 'cost'], 'chart' => ['date', 'per_guest']],
+    ];
+
     /** $f: from, to (Y-m-d), item_id, user_id, meal_type, hall_booking_id, vendor_id, category_id */
     public function run(string $key, array $f): array
     {
@@ -51,7 +74,7 @@ class LossControlReportService
     {
         return PurchaseItem::with(['purchase.vendor', 'item.category'])
             ->whereHas('purchase', fn ($q) => $q->whereNotIn('status', ['draft', 'rejected', 'cancelled'])
-                ->whereBetween('purchase_date', [$r[0]->toDateString(), $r[1]->toDateString()])
+                ->whereDate('purchase_date', '>=', $r[0]->toDateString())->whereDate('purchase_date', '<=', $r[1]->toDateString())
                 ->when($f['vendor_id'] ?? null, fn ($w, $v) => $w->where('vendor_id', $v))
                 ->when($f['user_id'] ?? null, fn ($w, $v) => $w->where('created_by', $v)))
             ->when($f['item_id'] ?? null, fn ($q, $v) => $q->where('inventory_item_id', $v))
@@ -65,11 +88,57 @@ class LossControlReportService
             $label => $k,
             'bills' => $g->pluck('purchase_id')->unique()->count(),
             'lines' => $g->count(),
-            'amount' => round($g->sum(fn ($l) => $l->amount * (1 + $l->tax_percent / 100)), 2),
-            'received' => round($g->sum(fn ($l) => $l->base_quantity > 0 ? $l->amount * (1 + $l->tax_percent / 100) * min(1, $l->received_base_quantity / $l->base_quantity) : 0), 2),
+            'amount' => round($g->sum($this->lineAmount(...)), 2),
+            'received' => round($g->sum($this->lineReceived(...)), 2),
+            // the purchases behind the row (screen only; CSV uses the declared columns)
+            '_bills' => $g->groupBy('purchase_id')->map(fn ($b) => [
+                'ref' => $b->first()->purchase->reference(), 'supplier' => $b->first()->purchase->supplierLabel(), 'status' => $b->first()->purchase->status,
+                'date' => $b->first()->purchase->purchase_date->toDateString(), 'lines' => $b->count(),
+                'items' => $b->map(fn ($l) => $l->item?->name)->filter()->unique()->values()->all(),
+                'amount' => round($b->sum($this->lineAmount(...)), 2), 'received' => round($b->sum($this->lineReceived(...)), 2),
+                'link' => route('inventory.purchases.show', $b->first()->purchase_id),
+            ])->sortByDesc('amount')->values()->all(),
         ])->sortKeys()->values()->all();
 
         return ['columns' => [$label => ucfirst($label), 'bills' => 'Purchases', 'lines' => 'Lines', 'amount' => 'Amount ₹', 'received' => 'Received value ₹'], 'rows' => $rows];
+    }
+
+    private function lineAmount(PurchaseItem $l): float
+    {
+        return $l->amount * (1 + $l->tax_percent / 100);
+    }
+
+    private function lineReceived(PurchaseItem $l): float
+    {
+        return $l->base_quantity > 0 ? $this->lineAmount($l) * min(1, $l->received_base_quantity / $l->base_quantity) : 0.0;
+    }
+
+    /**
+     * Context for the purchase reports: the same number of days just before, and where the money went.
+     * One extra query on top of the report itself.
+     */
+    public function purchaseContext(array $f): array
+    {
+        $r = $this->range($f);
+        $days = (int) $r[0]->copy()->startOfDay()->diffInDays($r[1]->copy()->startOfDay()) + 1;
+        $before = $this->purchaseLines([$r[0]->copy()->subDays($days), $r[0]->copy()->subDay()], $f);
+        $lines = $this->purchaseLines($r, $f);
+        $top = fn (callable $key) => $lines->groupBy($key)
+            ->map(fn ($g, $k) => ['name' => (string) $k, 'amount' => round($g->sum($this->lineAmount(...)), 2), 'bills' => $g->pluck('purchase_id')->unique()->count()])
+            ->sortByDesc('amount')->take(6)->values()->all();
+
+        return [
+            'days' => $days, 'previous' => round($before->sum($this->lineAmount(...)), 2),
+            'suppliers' => $top(fn ($l) => $l->purchase->supplierLabel()),
+            'categories' => $top(fn ($l) => $l->item?->category?->name ?? 'Other'),
+            'items' => $top(fn ($l) => $l->item?->name ?? 'Other'),
+        ];
+    }
+
+    /** @return array{0: Carbon, 1: Carbon} the period really used (defaults filled in), IST */
+    public function period(array $f): array
+    {
+        return $this->range($f);
     }
 
     private function dailyPurchases(array $r, array $f): array
@@ -361,7 +430,7 @@ class LossControlReportService
         $lines = $this->requestLines($r, $f);
 
         return [
-            'purchased' => round($this->purchaseLines($r, $f)->sum(fn ($l) => $l->amount * (1 + $l->tax_percent / 100)), 2),
+            'purchased' => round($this->purchaseLines($r, $f)->sum($this->lineAmount(...)), 2),
             'issued' => round($lines->sum(fn ($l) => ($l->request->status === 'approved' ? $l->approved_base_quantity : $l->netIssued()) * (float) $l->unit_cost), 2),
             'wasted' => round($lines->sum(fn ($l) => (float) $l->wasted_base_quantity * (float) $l->unit_cost), 2),
             'unexplained' => round($lines->sum(fn ($l) => (float) $l->unexplained_base_quantity * (float) $l->unit_cost), 2),

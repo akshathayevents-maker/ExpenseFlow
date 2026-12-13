@@ -15,23 +15,21 @@
     $oldest = $pending->first();
     $oldDays = $oldest ? (int) $oldest->created_at->diffInDays(now()) : 0;
     $tab = request('tab') === 'decided' ? 'decided' : 'waiting';
+    $by = $records->countBy('request_status');
+    $st = $tab === 'decided' && in_array(request('status'), ['approved', 'rejected', 'cancelled'], true) ? request('status') : '';
+    if ($st !== '') { $decided = $decided->where('request_status', $st)->values(); }
+    $url = fn ($q) => request()->url().($q ? '?'.http_build_query($q) : '');
+    $tiles = [
+        ['Waiting', 'bi-hourglass-split', '--gold', $pending->count(), $pending->isNotEmpty() ? 'need your decision' : 'all caught up', [], $tab === 'waiting'],
+        ['Approved', 'bi-check-circle', '--ok', (int) ($by['approved'] ?? 0), 'day was corrected', ['tab' => 'decided', 'status' => 'approved'], $st === 'approved'],
+        ['Rejected', 'bi-x-circle', '--bad', (int) ($by['rejected'] ?? 0), 'day stayed as it was', ['tab' => 'decided', 'status' => 'rejected'], $st === 'rejected'],
+        ['Withdrawn / revoked', 'bi-arrow-counterclockwise', '--grey', (int) ($by['cancelled'] ?? 0), 'taken back', ['tab' => 'decided', 'status' => 'cancelled'], $st === 'cancelled'],
+    ];
 @endphp
+@include('partials._accent-styles')
 @push('styles')
 <style>
-.rb{display:flex;flex-direction:column;gap:14px;max-width:980px}
-.rb-hero{border-radius:22px;padding:20px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px}
-.rb-hero>div{flex:1 1 260px}
-.rb-hero small{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ef-gold-hi)}
-.rb-hero h1{margin:2px 0 0;font-size:1.6rem;font-weight:850;color:#fff}
-.rb-hero p{margin:4px 0 0;font-size:.84rem;color:rgba(255,255,255,.7)}
-.rb-hero>.rb-count{flex:0 0 auto}
-.rb-count{padding:12px 18px;border-radius:16px;background:var(--ef-gold);color:var(--ef-ink);text-align:center}
-.rb-count strong{display:block;font-size:2rem;font-weight:850;line-height:1}.rb-count span{font-size:.74rem;font-weight:800}
-.rb-count.--zero{background:rgba(255,255,255,.1);color:#fff}
-.rb-tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--ef-bg-subtle);border:1px solid var(--ef-border);align-self:flex-start}
-.rb-tabs a{padding:8px 16px;border-radius:9px;font-weight:800;font-size:.84rem;color:var(--ef-muted);text-decoration:none}
-.rb-tabs a.--on{background:var(--ef-surface);color:var(--ef-ink);box-shadow:var(--ef-shadow)}
-.rb-tabs b{margin-left:4px;padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--ef-gold) 20%,transparent);font-size:.74rem}
+.rb{display:flex;flex-direction:column;gap:14px;max-width:none;container:rb / inline-size}
 .rb-card{border:1px solid var(--ef-border);border-radius:18px;background:var(--ef-surface);box-shadow:var(--ef-shadow);padding:16px;display:flex;flex-direction:column;gap:12px}
 .rb-who{display:flex;align-items:center;gap:12px}
 .rb-av{width:42px;height:42px;flex:0 0 42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:850;background:var(--ef-ink);color:var(--ef-gold-hi)}
@@ -75,7 +73,7 @@
 .rb-chip.--cancelled{background:var(--ef-bg-subtle);color:var(--ef-muted)}
 .rb-rev{grid-column:2/-1}.rb-rev summary{cursor:pointer;font-size:.78rem;font-weight:800;color:var(--ef-danger);list-style:none}
 .rb-rev summary::-webkit-details-marker{display:none}.rb-rev .rb-form{margin-top:8px}
-@media (max-width:639.98px){.rb-hero{padding:16px}.rb-hero h1{font-size:1.3rem}.rb-change{grid-template-columns:1fr}.rb-arrow{transform:rotate(90deg);justify-self:center}.rb-row{grid-template-columns:36px minmax(0,1fr)}.rb-row .rb-chip{grid-column:2;justify-self:start}}
+@media (max-width:639.98px){.rb-change{grid-template-columns:1fr}.rb-arrow{transform:rotate(90deg);justify-self:center}.rb-row{grid-template-columns:36px minmax(0,1fr)}.rb-row .rb-chip{grid-column:2;justify-self:start}}
 
 /* compact v2 */
 .rb-card{padding:12px 14px;gap:10px;border-radius:16px}
@@ -90,23 +88,42 @@
 .rb-ok,.rb-no>summary{min-height:42px;font-size:.9rem;border-radius:11px}
 .rb-act{align-items:start}
 .rb-note{margin-top:4px}
-@media (max-width:639.98px){.rb-hero{flex-wrap:nowrap;align-items:center;padding:14px 16px}.rb-hero>div:first-child{flex:1 1 auto;min-width:0}.rb-hero p{display:none}.rb-count{padding:8px 12px}.rb-count strong{font-size:1.5rem}}
+/* use the whole screen: requests sit side by side, decided rows in two columns */
+.rb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px}
+.rb-cards:has(details[open]){align-items:start}
+.rb-act,.rb-self{margin-top:auto}
+.rb-act:has(.rb-no[open])>form{display:none}   /* rejecting: only the reason form */
+.rb-h{display:flex;align-items:baseline;gap:8px;margin:8px 0 -2px;font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ef-muted)}
+.rb-h a{color:var(--ef-gold);letter-spacing:0;text-transform:none;font-size:.78rem}
+@container rb (min-width:860px){
+  .rb-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--ef-border)}
+  .rb-list>*{background:var(--ef-surface)}
+  .rb-row{border-top:0}.rb-row:last-child:nth-child(odd),.rb-list>.rb-empty{grid-column:1/-1}
+}
+/* colour: each card carries the colour of what is asked, each decided row the colour of the decision */
+.rb-card{border-left:4px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 5%,transparent),transparent 45%),var(--ef-surface)}
+.rb-card .rb-av,.rb-row .rb-av{background:color-mix(in srgb,var(--c) 16%,var(--ef-surface));color:color-mix(in srgb,var(--c) 75%,#000)}
+.rb-row{border-left:4px solid var(--c)}
+.rb-row.--approved{--c:var(--ef-emerald)}.rb-row.--rejected{--c:var(--ef-danger)}.rb-row.--cancelled{--c:var(--ef-bluegray)}
+.rb-row.--rejected,.rb-row.--approved{background:color-mix(in srgb,var(--c) 3%,var(--ef-surface))!important}
+.rb-chip.--cancelled{background:color-mix(in srgb,var(--ef-bluegray) 14%,transparent);color:color-mix(in srgb,var(--ef-bluegray) 80%,#000)}
 </style>
 @endpush
 
 <div class="rb">
-    <section class="rb-hero">
-        <div><small>Approvals</small><h1>Attendance corrections</h1>
+    <section class="ac-hero">
+        <span class="ac-ic"><i class="bi bi-calendar2-check"></i></span>
+        <div class="ac-t"><h1>Attendance corrections</h1>
             <p>@if($pending->isNotEmpty())Oldest has waited {{ $oldDays ? $oldDays.' '.Str::plural('day', $oldDays) : 'less than a day' }}. Check what the day is now and what they ask.@else Nothing waiting — all requests are decided.@endif</p></div>
-        <div class="rb-count {{ $pending->isEmpty() ? '--zero' : '' }}"><strong>{{ $pending->count() }}</strong><span>waiting</span></div>
+        @if($tab === 'decided')<div class="ac-act"><a class="ac-b --main" href="{{ request()->url() }}"><i class="bi bi-hourglass-split"></i> {{ $pending->count() }} waiting</a></div>@endif
     </section>
 
-    <nav class="rb-tabs" aria-label="View">
-        <a href="{{ request()->url() }}" class="{{ $tab === 'waiting' ? '--on' : '' }}">Waiting @if($pending->count())<b>{{ $pending->count() }}</b>@endif</a>
-        <a href="{{ request()->url() }}?tab=decided" class="{{ $tab === 'decided' ? '--on' : '' }}">Decided</a>
+    <nav class="ac-tiles" aria-label="View">
+        @foreach($tiles as [$l, $i, $c, $n, $note, $q, $on])<a class="ac-tile {{ $c }} {{ $on ? '--on' : '' }}" href="{{ $url($q) }}" @if($on) aria-current="page" @endif><small><i class="bi {{ $i }}"></i>{{ $l }}</small><b>{{ $n }}</b><em>{{ $note }}</em></a>@endforeach
     </nav>
 
     @if($tab === 'waiting')
+        @if($pending->isNotEmpty())<div class="rb-cards">@endif
         @forelse($pending as $r)
             @php
                 $now = $nowRows->get($r->user_id.'|'.$r->attendance_date->toDateString());
@@ -114,7 +131,7 @@
                 $half = $r->half_day_period ? ($r->half_day_period === 'first_half' ? ' · Morning' : ' · Afternoon') : '';
                 $age = (int) $r->created_at->diffInDays(now());
             @endphp
-            <article class="rb-card">
+            <article class="rb-card --{{ $a[2] }}">
                 <div class="rb-who"><span class="rb-av">{{ $initials($r->user->name) }}</span>
                     <div><b>{{ $r->user->name }}</b><small>{{ $r->attendance_date->format('l, d M Y') }} @if($prefix === 'admin')· <a href="{{ route('admin.attendance.show', ['employee' => $r->user, 'month' => $r->attendance_date->format('Y-m')]) }}">see month</a>@endif</small></div>
                     <span class="rb-age {{ $age >= 3 ? '--late' : '' }}">{{ $age ? 'waiting '.$age.'d' : 'today' }}</span></div>
@@ -143,22 +160,25 @@
                         @endcan
                     </div>
                 @else
-                    <p class="rb-note" style="margin:0"><i class="bi bi-info-circle"></i> This is your own request — someone else has to decide it.</p>
+                    <p class="rb-note rb-self" style="margin-bottom:0"><i class="bi bi-info-circle"></i> This is your own request — someone else has to decide it.</p>
                 @endif
             </article>
         @empty
             <div class="rb-empty"><i class="bi bi-check2-circle"></i><b>All caught up.</b><br>No corrections are waiting.</div>
         @endforelse
-    @else
+        @if($pending->isNotEmpty())</div>@endif
+        @if($decided->isNotEmpty())<p class="rb-h">Recently decided <a href="{{ request()->url() }}?tab=decided">see all</a></p>@endif
+    @endif
+    @if($tab === 'decided' || $decided->isNotEmpty())
         <div class="rb-list">
-            @forelse($decided as $r)
+            @forelse($tab === 'decided' ? $decided : $decided->take(6) as $r)
                 @php $a = $ask[$r->requested_status] ?? [null, ucfirst($r->requested_status)]; $revoked = $r->request_status === 'cancelled' && str_starts_with((string) $r->review_note, 'Revoked by'); @endphp
-                <div class="rb-row">
+                <div class="rb-row --{{ $r->request_status }}">
                     <span class="rb-av">{{ $initials($r->user->name) }}</span>
                     <div><b>{{ $r->user->name }}</b> · {{ $r->attendance_date->format('d M Y') }} · {{ $a[1] }}
                         <small>{{ $r->reviewer ? 'by '.$r->reviewer->name.' · ' : '' }}{{ ($r->reviewed_at ?? $r->updated_at)->format('d M, h:i A') }}@if($r->review_note) · “{{ Str::limit($r->review_note, 90) }}”@endif</small></div>
                     <span class="rb-chip --{{ $r->request_status }}">{{ $revoked ? 'Revoked' : ($r->request_status === 'cancelled' ? 'Withdrawn' : ucfirst($r->request_status)) }}</span>
-                    @can('revoke', $r)
+                    @if($tab === 'decided' && auth()->user()->can('revoke', $r))
                         <details class="rb-rev"><summary><i class="bi bi-arrow-counterclockwise"></i> Approved by mistake? Revoke</summary>
                             <form method="POST" action="{{ route($prefix.'.attendance-regularizations.revoke', $r) }}" class="rb-form">@csrf @method('PATCH')
                                 <small style="color:var(--ef-muted)">The day goes back to what it was before. Payable days update. {{ $r->user->name }} sees your reason.</small>
@@ -166,10 +186,10 @@
                                 <div><button type="button" onclick="this.closest('details').open=false">Keep it</button><button type="submit" class="--go">Revoke</button></div>
                             </form>
                         </details>
-                    @endcan
+                    @endif
                 </div>
             @empty
-                <p class="rb-empty" style="border:0">No decided requests yet.</p>
+                <p class="rb-empty" style="border:0">{{ $st === '' ? 'No decided requests yet.' : 'None here.' }}</p>
             @endforelse
         </div>
     @endif

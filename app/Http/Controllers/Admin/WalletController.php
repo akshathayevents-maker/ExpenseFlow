@@ -49,7 +49,8 @@ class WalletController extends Controller
             ->when($health === 'low',      fn ($q) => $q->where('balance', '<', 500)->where('balance', '>=', 0))
             ->when($health === 'critical', fn ($q) => $q->where('balance', '<', 0))
             ->when($health === 'healthy',  fn ($q) => $q->where('balance', '>=', 500))
-            ->orderByRaw("CASE WHEN balance < 0 THEN 0 WHEN balance < 500 THEN 1 ELSE 2 END")
+            // never-used empty wallets last: they need no attention
+            ->orderByRaw("CASE WHEN balance < 0 THEN 0 WHEN balance = 0 AND NOT EXISTS (SELECT 1 FROM wallet_transactions wt WHERE wt.wallet_id = wallets.id) THEN 3 WHEN balance < 500 THEN 1 ELSE 2 END")
             ->orderBy('balance')
             ->paginate(24)
             ->withQueryString();
@@ -65,6 +66,7 @@ class WalletController extends Controller
             'total_wallets'       => (int)   ($agg->total_wallets   ?? 0),
             'avg_balance'         => (float) ($agg->avg_balance     ?? 0),
             'low_balance_count'   => (clone $baseScope)->where('balance', '<', 500)->where('balance', '>=', 0)->count(),
+            'unused_count'        => (clone $baseScope)->where('balance', 0)->whereDoesntHave('transactions')->count(),
             'negative_count'      => (clone $baseScope)->where('balance', '<', 0)->count(),
             'pending_reimb_count' => ExpenseRequest::reimbursementPending()->count(),
             'pending_reimb_amount' => (float) ExpenseRequest::reimbursementPending()->sum('amount'),

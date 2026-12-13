@@ -1,85 +1,46 @@
 <x-admin-layout title="Corporate Meal Reports">
+@include('partials._accent-styles')
 @push('styles')
 <style>
 /* == Meal Reports Dashboard - mr-* == */
 :root {
-    --mr-gold:    #a0763a;
-    --mr-gold-hi: #b8882a;
-    --mr-ink:     #131110;
-    --mr-sub:     #50473f;
-    --mr-muted:   #8a827a;
-    --mr-faint:   #bab3aa;
-    --mr-border:  rgba(100,82,42,.12);
-    --mr-border-s:rgba(100,82,42,.24);
-    --mr-surface: #ffffff;
-    --mr-cream:   #faf8f3;
+    --mr-gold:    var(--ef-gold);
+    --mr-gold-hi: var(--ef-gold-hi);
+    --mr-ink:     var(--ef-ink);
+    --mr-sub:     var(--ef-ink-2);
+    --mr-muted:   var(--ef-muted);
+    --mr-faint:   var(--ef-muted);
+    --mr-border:  var(--ef-border);
+    --mr-border-s:var(--ef-border-strong);
+    --mr-surface: var(--ef-surface);
+    --mr-cream:   var(--ef-bg-subtle);
     --mr-r:       12px;
     --mr-r-sm:    8px;
     --mr-shadow:  0 1px 3px rgba(18,14,8,.05), 0 2px 8px rgba(18,14,8,.04);
 
-    --mr-green:  #16a34a;
-    --mr-red:    #dc2626;
-    --mr-blue:   #2563eb;
-    --mr-amber:  #d97706;
+    --mr-green:  var(--ef-emerald);
+    --mr-red:    var(--ef-danger);
+    --mr-blue:   var(--ef-info);
+    --mr-amber:  var(--ef-amber);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
-.mr-wrap { max-width: 1200px; margin: 0 auto; padding-bottom: 80px; }
-
-/* Page header */
-.mr-page-hdr {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 14px;
-    flex-wrap: wrap;
-}
-.mr-page-title {
-    font-size: 1.2rem;
-    font-weight: 900;
-    color: var(--mr-ink);
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.mr-page-title i { color: var(--mr-gold); }
-.mr-today-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: var(--mr-cream);
-    border: 1.5px solid var(--mr-border-s);
-    border-radius: 100px;
-    padding: 5px 12px;
-    font-size: .74rem;
-    font-weight: 700;
-    color: var(--mr-sub);
-    white-space: nowrap;
-}
-.mr-today-pill strong { color: var(--mr-ink); }
+.mr-wrap { max-width:none; padding-bottom: 60px; }
 
 /* Filter bar */
 .mr-filter {
-    background: var(--mr-surface);
-    border: 1.5px solid var(--mr-border);
-    border-radius: var(--mr-r);
-    padding: 12px 14px;
-    margin-bottom: 14px;
+    border-top: 1px solid var(--mr-border);
+    padding: 12px 16px 14px;
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
     align-items: flex-end;
-    box-shadow: var(--mr-shadow);
 }
 .mr-ff { display: flex; flex-direction: column; gap: 4px; min-width: 120px; flex: 1; }
 .mr-ff-label {
-    font-size: .64rem;
+    font-size: .74rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .07em;
     color: var(--mr-faint);
 }
 .mr-input, .mr-select {
@@ -116,105 +77,12 @@
 .mr-btn--primary:hover { background: var(--mr-gold-hi); color: #fff; text-decoration: none; }
 .mr-btn--ghost { background: none; border-color: var(--mr-border-s); color: var(--mr-muted); }
 .mr-btn--ghost:hover { border-color: var(--mr-ink); color: var(--mr-ink); text-decoration: none; }
-.mr-btn--green { background: #16a34a; color: #fff; border-color: #16a34a; }
-.mr-btn--green:hover { background: #15803d; color: #fff; text-decoration: none; }
-
-/* Preset chips */
-.mr-chips {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-}
-.mr-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 32px;
-    padding: 0 12px;
-    border-radius: 100px;
-    border: 1.5px solid var(--mr-border-s);
-    background: var(--mr-surface);
-    color: var(--mr-sub);
-    font-size: .76rem;
-    font-weight: 700;
-    text-decoration: none;
-    cursor: pointer;
-    transition: all .13s;
-    white-space: nowrap;
-}
-.mr-chip:hover { border-color: var(--mr-gold); color: var(--mr-gold); text-decoration: none; }
-.mr-chip.--active { background: var(--mr-ink); border-color: var(--mr-ink); color: #fff; }
-.mr-chip.--active:hover { background: #2d2820; text-decoration: none; }
-
-/* KPI row */
-.mr-kpis {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0;
-    background: var(--mr-surface);
-    border: 1.5px solid var(--mr-border);
-    border-radius: var(--mr-r);
-    overflow: hidden;
-    margin-bottom: 14px;
-    box-shadow: var(--mr-shadow);
-}
-.mr-kpi {
-    padding: 14px 16px;
-    position: relative;
-    text-align: center;
-}
-.mr-kpi + .mr-kpi::before {
-    content: '';
-    position: absolute;
-    left: 0; top: 18%; bottom: 18%;
-    width: 1px;
-    background: var(--mr-border);
-}
-.mr-kpi-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    background: var(--mr-gold);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: .8rem;
-    margin: 0 auto 8px;
-}
-.mr-kpi-val {
-    font-size: 1.6rem;
-    font-weight: 900;
-    color: var(--mr-ink);
-    letter-spacing: -.03em;
-    line-height: 1;
-}
-.mr-kpi-label {
-    font-size: .63rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .07em;
-    color: var(--mr-faint);
-    margin-top: 4px;
-}
-.mr-kpi-sub {
-    font-size: .7rem;
-    color: var(--mr-muted);
-    margin-top: 2px;
-}
-.mr-kpi-val.--green  { color: var(--mr-green); }
-.mr-kpi-val.--red    { color: var(--mr-red); }
-.mr-kpi-val.--amber  { color: var(--mr-amber); }
-.mr-kpi-val.--gold   { color: var(--mr-gold); }
 
 /* Section header */
 .mr-sec-hdr {
-    font-size: .72rem;
+    font-size: .95rem;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: .08em;
-    color: var(--mr-faint);
+    color: var(--mr-ink);
     margin: 16px 0 8px;
     display: flex;
     align-items: center;
@@ -230,8 +98,8 @@
 /* Meal type cards */
 .mr-meal-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
     margin-bottom: 4px;
 }
 .mr-meal-card {
@@ -250,7 +118,7 @@
     content: '';
     position: absolute;
     top: 0; left: 0; right: 0;
-    height: 3px;
+    height: 4px;
 }
 .mr-meal-card.--over::before   { background: var(--mr-green); }
 .mr-meal-card.--under::before  { background: var(--mr-red); }
@@ -278,8 +146,8 @@
     border-radius: 100px;
     white-space: nowrap;
 }
-.mr-meal-vbadge.--over  { background: rgba(22,163,74,.1);  color: var(--mr-green); }
-.mr-meal-vbadge.--under { background: rgba(220,38,38,.1);  color: var(--mr-red); }
+.mr-meal-vbadge.--over  { background: color-mix(in srgb,var(--ef-emerald) 12%,transparent);  color: var(--mr-green); }
+.mr-meal-vbadge.--under { background: color-mix(in srgb,var(--ef-danger) 12%,transparent);  color: var(--mr-red); }
 .mr-meal-vbadge.--equal { background: rgba(0,0,0,.05);     color: var(--mr-muted); }
 
 .mr-meal-nums {
@@ -306,10 +174,8 @@
 .mr-meal-num-val.--over  { color: var(--mr-green); }
 .mr-meal-num-val.--under { color: var(--mr-red); }
 .mr-meal-num-lbl {
-    font-size: .6rem;
+    font-size: .74rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .05em;
     color: var(--mr-faint);
     margin-top: 3px;
 }
@@ -376,10 +242,8 @@
 .mr-callout-ico.--neg { background: var(--mr-red); }
 .mr-callout-ico.--none { background: var(--mr-border-s); color: var(--mr-faint); }
 .mr-callout-label {
-    font-size: .64rem;
+    font-size: .74rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .07em;
     color: var(--mr-faint);
     margin-bottom: 2px;
 }
@@ -429,10 +293,8 @@
     border-collapse: collapse;
 }
 .mr-table th {
-    font-size: .62rem;
+    font-size: .74rem;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: .07em;
     color: var(--mr-faint);
     padding: 8px 14px;
     background: var(--mr-cream);
@@ -461,8 +323,8 @@
     border-radius: 6px;
     white-space: nowrap;
 }
-.mr-var-chip.--over  { background: rgba(22,163,74,.1);  color: var(--mr-green); }
-.mr-var-chip.--under { background: rgba(220,38,38,.1);  color: var(--mr-red); }
+.mr-var-chip.--over  { background: color-mix(in srgb,var(--ef-emerald) 12%,transparent);  color: var(--mr-green); }
+.mr-var-chip.--under { background: color-mix(in srgb,var(--ef-danger) 12%,transparent);  color: var(--mr-red); }
 .mr-var-chip.--equal { background: rgba(0,0,0,.05);     color: var(--mr-muted); }
 
 .mr-bar-cell { min-width: 80px; }
@@ -490,21 +352,27 @@
 }
 .mr-empty-ico { font-size: 2rem; margin-bottom: 8px; opacity: .4; }
 
+.mr-meal-card.--over  { background: color-mix(in srgb, var(--ef-emerald) 5%, var(--ef-surface)); }
+.mr-meal-card.--under { background: color-mix(in srgb, var(--ef-danger) 4%, var(--ef-surface)); }
+.mr-meal-nums { background: var(--ef-surface); }
+.mr-prog-bg, .mr-tbl-prog-bg { background: var(--ef-border); }
+.mr-callout.--pos { background: color-mix(in srgb, var(--ef-emerald) 7%, var(--ef-surface)); border-left: 4px solid var(--ef-emerald); }
+.mr-callout.--neg { background: color-mix(in srgb, var(--ef-danger) 6%, var(--ef-surface)); border-left: 4px solid var(--ef-danger); }
+.mr-card-title { letter-spacing: 0; text-transform: none; font-size: .88rem; }
+.mr-sec-hdr .bi { color: var(--ef-gold); }
+.mr-table tbody tr.--over td:first-child { box-shadow: inset 4px 0 0 var(--ef-emerald); }
+.mr-table tbody tr.--under td:first-child { box-shadow: inset 4px 0 0 var(--ef-danger); }
+
 /* Responsive */
 @media (max-width: 640px) {
-    .mr-kpis { grid-template-columns: repeat(2, 1fr); }
-    .mr-kpi + .mr-kpi::before { display: none; }
-    .mr-kpi:nth-child(odd) { border-right: 1px solid var(--mr-border); }
-    .mr-kpi:nth-child(1), .mr-kpi:nth-child(2) { border-bottom: 1px solid var(--mr-border); }
-    .mr-meal-grid { grid-template-columns: repeat(2, 1fr); }
+    .mr-meal-grid { grid-template-columns: 1fr; }
     .mr-callout-row { grid-template-columns: 1fr; }
     .mr-table th:nth-child(n+4), .mr-table td:nth-child(n+4) { display: none; }
-    .mr-filter { flex-direction: column; }
-    .mr-ff { min-width: 100%; }
-}
-@media (min-width: 641px) and (max-width: 900px) {
-    .mr-kpis { grid-template-columns: repeat(4, 1fr); }
-    .mr-meal-grid { grid-template-columns: repeat(3, 1fr); }
+    .mr-filter { display: grid; grid-template-columns: 1fr 1fr; }
+    .mr-ff { max-width: none !important; min-width: 0; }
+    .mr-ff:first-child, .mr-filter-btns { grid-column: 1 / -1; }
+    .mr-filter-btns .mr-btn { flex: 1; justify-content: center; height: 44px; }
+    .mr-input, .mr-select { height: 44px; font-size: 16px; }
 }
 </style>
 @endpush
@@ -538,45 +406,33 @@ $exportParams = array_filter(request()->only(['from','to','client_id','meal_type
 
 <div class="mr-wrap">
 
-    {{-- == Page header == --}}
-    <div class="mr-page-hdr">
-        <h1 class="mr-page-title">
-            <i class="bi bi-bar-chart-line-fill"></i>
-            Meal Reports
-        </h1>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <div class="mr-today-pill">
-                <i class="bi bi-calendar3" style="color:var(--mr-gold)"></i>
-                Today: <strong>{{ $todayPlanned }}</strong> planned · <strong>{{ $todayActual }}</strong> actual
-            </div>
-            <a href="{{ route('meal-register.reports.export', $exportParams) }}" class="mr-btn mr-btn--green">
-                <i class="bi bi-file-earmark-excel"></i> Export
-            </a>
+    @php
+        $nice = fn ($d) => \Carbon\Carbon::parse($d)->format('d M Y');
+        $grandPct = $grandPlanned > 0 ? round(($grandActual / $grandPlanned) * 100) : 0;
+        $on = (int) request()->filled('client_id') + (int) request()->filled('meal_type');
+    @endphp
+    <div class="ac-page" style="margin-bottom:14px">
+    <section class="ac-hero --ok">
+        <span class="ac-ic"><i class="bi bi-cup-hot"></i></span>
+        <div class="ac-t">
+            <h1>Meal Reports</h1>
+            <p>{{ $from === $to ? $nice($from) : $nice($from).' – '.$nice($to) }} · today <b>{{ $todayPlanned }}</b> planned, <b>{{ $todayActual }}</b> served</p>
         </div>
-    </div>
+        <div class="ac-act">
+            <a href="{{ route('meal-register.reports.export', $exportParams) }}" class="ac-b --main"><i class="bi bi-file-earmark-excel"></i> Export</a>
+        </div>
+    </section>
 
-    {{-- == Preset chips == --}}
-    <div class="mr-chips">
-        <a href="{{ route('meal-register.reports.index', ['preset' => 'today']) }}"
-           class="mr-chip {{ $chipToday ? '--active' : '' }}">
-           <i class="bi bi-sun"></i> Today
-        </a>
-        <a href="{{ route('meal-register.reports.index', ['preset' => 'week']) }}"
-           class="mr-chip {{ $chipWeek ? '--active' : '' }}">
-           <i class="bi bi-calendar-week"></i> This Week
-        </a>
-        <a href="{{ route('meal-register.reports.index', ['preset' => 'month']) }}"
-           class="mr-chip {{ $chipMonth ? '--active' : '' }}">
-           <i class="bi bi-calendar-month"></i> This Month
-        </a>
-        @if(request()->hasAny(['from','to','client_id','meal_type','preset']))
-        <a href="{{ route('meal-register.reports.index') }}" class="mr-chip" style="border-color:rgba(220,38,38,.3);color:#dc2626">
-            <i class="bi bi-x"></i> Clear
-        </a>
-        @endif
-    </div>
+    <nav class="ac-per" aria-label="Period">
+        @php $keep = array_filter(request()->only(['client_id', 'meal_type'])); @endphp
+        <a href="{{ route('meal-register.reports.index', $keep + ['preset' => 'today']) }}" class="{{ $chipToday ? '--on' : '' }}">Today</a>
+        <a href="{{ route('meal-register.reports.index', $keep + ['preset' => 'week']) }}" class="{{ $chipWeek ? '--on' : '' }}">This week</a>
+        <a href="{{ route('meal-register.reports.index', $keep + ['preset' => 'month']) }}" class="{{ $chipMonth ? '--on' : '' }}">This month</a>
+        @if(request()->hasAny(['from','to','client_id','meal_type','preset']))<a href="{{ route('meal-register.reports.index') }}"><i class="bi bi-x-lg"></i> Clear</a>@endif
+    </nav>
 
-    {{-- == Filter bar == --}}
+    <details class="ac-sec ac-flt" @if($on || request()->filled('from')) open @endif>
+    <summary><i class="bi bi-funnel-fill"></i> Client, dates and meal @if($on)<span class="ac-n">{{ $on }} on</span>@endif<i class="bi bi-chevron-down"></i></summary>
     <form method="GET" action="{{ route('meal-register.reports.index') }}" class="mr-filter">
         <div class="mr-ff">
             <label class="mr-ff-label">Client</label>
@@ -609,50 +465,27 @@ $exportParams = array_filter(request()->only(['from','to','client_id','meal_type
             <a href="{{ route('meal-register.reports.index') }}" class="mr-btn mr-btn--ghost">Reset</a>
         </div>
     </form>
+    </details>
 
-    {{-- == KPI row == --}}
-    <div class="mr-kpis">
-        <div class="mr-kpi">
-            <div class="mr-kpi-icon"><i class="bi bi-calendar-check"></i></div>
-            <div class="mr-kpi-val --gold">{{ number_format($grandPlanned) }}</div>
-            <div class="mr-kpi-label">Planned Meals</div>
-            <div class="mr-kpi-sub">{{ $from === $to ? $from : $from . ' – ' . $to }}</div>
-        </div>
-        <div class="mr-kpi">
-            <div class="mr-kpi-icon" style="background:var(--mr-green)"><i class="bi bi-check2-circle"></i></div>
-            <div class="mr-kpi-val --green">{{ number_format($grandActual) }}</div>
-            <div class="mr-kpi-label">Actual Meals</div>
-            @php $grandPct = $grandPlanned > 0 ? round(($grandActual / $grandPlanned) * 100) : 0; @endphp
-            <div class="mr-kpi-sub">{{ $grandPct }}% of planned</div>
-        </div>
-        <div class="mr-kpi">
-            <div class="mr-kpi-icon" style="background:{{ $totalVariance >= 0 ? 'var(--mr-green)' : 'var(--mr-red)' }}">
-                <i class="bi {{ $totalVariance >= 0 ? 'bi-arrow-up' : 'bi-arrow-down' }}"></i>
-            </div>
-            @php $varAbsStr = ($totalVariance >= 0 ? '+' : '') . number_format($totalVariance); @endphp
-            <div class="mr-kpi-val {{ $totalVariance > 0 ? '--green' : ($totalVariance < 0 ? '--red' : '') }}">{{ $varAbsStr }}</div>
-            <div class="mr-kpi-label">Variance</div>
-            <div class="mr-kpi-sub">{{ $totalVariance > 0 ? 'over served' : ($totalVariance < 0 ? 'short served' : 'on target') }}</div>
-        </div>
-        <div class="mr-kpi">
-            <div class="mr-kpi-icon" style="background:var(--mr-blue)"><i class="bi bi-building"></i></div>
-            <div class="mr-kpi-val" style="color:var(--mr-blue)">{{ $clientsServed }}</div>
-            <div class="mr-kpi-label">Clients Served</div>
-            <div class="mr-kpi-sub">{{ $entries->count() }} {{ Str::plural('entry', $entries->count()) }}</div>
-        </div>
+    <section class="ac-tiles" aria-label="Summary">
+        <div class="ac-tile --gold"><small><i class="bi bi-calendar-check"></i>Planned meals</small><b>{{ number_format($grandPlanned) }}</b><em>{{ $entries->count() }} {{ Str::plural('entry', $entries->count()) }}</em></div>
+        <div class="ac-tile --ok"><small><i class="bi bi-check2-circle"></i>Actual meals</small><b>{{ number_format($grandActual) }}</b><em>{{ $grandPct }}% of planned</em><span class="ac-bar"><i style="width:{{ min(100, $grandPct) }}%"></i></span></div>
+        <div class="ac-tile {{ $totalVariance < 0 ? '--bad' : ($totalVariance > 0 ? '--warn' : '--ok') }}"><small><i class="bi {{ $totalVariance < 0 ? 'bi-arrow-down' : ($totalVariance > 0 ? 'bi-arrow-up' : 'bi-bullseye') }}"></i>Difference</small><b>{{ $varSign($totalVariance) }}</b><em>{{ $totalVariance > 0 ? 'more than planned' : ($totalVariance < 0 ? 'fewer than planned' : 'exactly as planned') }}</em></div>
+        <div class="ac-tile --info"><small><i class="bi bi-building"></i>Clients served</small><b>{{ $clientsServed }}</b><em>in this period</em></div>
+    </section>
     </div>
 
     @if($entries->isEmpty())
         <div class="mr-card">
             <div class="mr-empty">
                 <div class="mr-empty-ico"><i class="bi bi-inbox"></i></div>
-                No data for selected range. Try adjusting filters.
+                No meals in this period. Pick a longer one above.
             </div>
         </div>
     @else
 
     {{-- == Meal type breakdown == --}}
-    <div class="mr-sec-hdr">Meal Type Breakdown</div>
+    <div class="mr-sec-hdr"><i class="bi bi-egg-fried"></i>Meal by meal</div>
     <div class="mr-meal-grid">
         @foreach($mealTypes as $key => $meta)
         @php
@@ -707,9 +540,9 @@ $exportParams = array_filter(request()->only(['from','to','client_id','meal_type
 
     {{-- == Top variance callouts == --}}
     @if($topPositive || $topNegative)
-    <div class="mr-sec-hdr">Top Variance</div>
+    <div class="mr-sec-hdr"><i class="bi bi-arrow-down-up"></i>Biggest differences</div>
     <div class="mr-callout-row">
-        <div class="mr-callout">
+        <div class="mr-callout {{ $topPositive ? '--pos' : '' }}">
             <div class="mr-callout-ico {{ $topPositive ? '--pos' : '--none' }}">
                 <i class="bi bi-arrow-up-circle-fill"></i>
             </div>
@@ -723,7 +556,7 @@ $exportParams = array_filter(request()->only(['from','to','client_id','meal_type
                 @endif
             </div>
         </div>
-        <div class="mr-callout">
+        <div class="mr-callout {{ $topNegative ? '--neg' : '' }}">
             <div class="mr-callout-ico {{ $topNegative ? '--neg' : '--none' }}">
                 <i class="bi bi-arrow-down-circle-fill"></i>
             </div>
@@ -741,7 +574,7 @@ $exportParams = array_filter(request()->only(['from','to','client_id','meal_type
     @endif
 
     {{-- == Client performance == --}}
-    <div class="mr-sec-hdr">Client Performance</div>
+    <div class="mr-sec-hdr"><i class="bi bi-building"></i>Client by client</div>
     <div class="mr-card">
         <div class="mr-card-hdr">
             <span class="mr-card-title">All Clients · {{ \Carbon\Carbon::parse($from)->format('d M') }} – {{ \Carbon\Carbon::parse($to)->format('d M Y') }}</span>
@@ -775,7 +608,7 @@ $exportParams = array_filter(request()->only(['from','to','client_id','meal_type
                 $rpctStr = $rpct . '%';
                 $rfillW  = min(100, $rpct) . '%';
             @endphp
-            <tr>
+            <tr class="{{ $rvc }}">
                 <td>
                     <div class="mr-client-name">{{ $row['name'] }}</div>
                 </td>

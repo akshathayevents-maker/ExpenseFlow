@@ -1157,6 +1157,9 @@
             return;
         }
 
+        // the branded confirm dialog (inventory/_confirm) stopped this submit: nothing is being sent yet
+        if (e.defaultPrevented && form.dataset.confirmTitle) return;
+
         const btn = form.querySelector('[type="submit"]');
         if (!btn || btn.dataset.noLoading !== undefined) return;
 

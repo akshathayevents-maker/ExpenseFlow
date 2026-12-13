@@ -57,7 +57,43 @@ class DailyClosingController extends Controller
         $todayClosed = DailyClosing::whereDate('date', today())->exists();
         $adminUsers  = User::whereIn('role', ['admin'])->orderBy('name')->get();
 
-        return view('admin.daily-closings.index', compact('closings', 'todayClosed', 'adminUsers', 'summary'));
+        // status tabs: same filters, but every status, so the tabs stay stable
+        $statusCounts = DailyClosing::query()
+            ->when($request->get('from'),       fn ($q, $v) => $q->whereDate('date', '>=', $v))
+            ->when($request->get('to'),         fn ($q, $v) => $q->whereDate('date', '<=', $v))
+            ->when($request->get('created_by'), fn ($q, $v) => $q->where('created_by', $v))
+            ->selectRaw('status, COUNT(*) AS c')->groupBy('status')->pluck('c', 'status')->map(fn ($c) => (int) $c);
+        $days = $this->recentDays();
+
+        return view('admin.daily-closings.index', compact('closings', 'todayClosed', 'adminUsers', 'summary', 'statusCounts', 'days'));
+    }
+
+    /**
+     * The last 14 days: closed or not, and whether money moved on that day.
+     * Uses the same expense/payment rules as DailyClosing::computeForDate().
+     */
+    private function recentDays(int $n = 14): \Illuminate\Support\Collection
+    {
+        $from     = today()->subDays($n - 1);
+        $sumByDay = fn ($rows, string $col) => $rows
+            ->groupBy(fn ($r) => \Illuminate\Support\Carbon::parse($r->{$col})->toDateString())
+            ->map(fn ($g) => (float) $g->sum('amount'));
+
+        $closed = DailyClosing::whereDate('date', '>=', $from)->get()->keyBy(fn ($c) => $c->date->toDateString());
+        $spent  = $sumByDay(ExpenseRequest::whereDate('created_at', '>=', $from)->whereNotIn('status', ['pending', 'rejected'])->get(['created_at', 'amount']), 'created_at');
+        $paid   = $sumByDay(ExpensePayment::whereDate('paid_at', '>=', $from)->get(['paid_at', 'amount']), 'paid_at');
+
+        return collect(range($n - 1, 0))->map(function (int $back) use ($closed, $spent, $paid) {
+            $date = today()->subDays($back);
+            $key  = $date->toDateString();
+
+            return [
+                'date'    => $date,
+                'closing' => $closed->get($key),
+                'spent'   => $spent->get($key, 0.0),
+                'paid'    => $paid->get($key, 0.0),
+            ];
+        });
     }
 
     // ─── Create ──────────────────────────────────────────────────────────────

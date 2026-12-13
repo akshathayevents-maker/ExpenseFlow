@@ -1,14 +1,39 @@
 <x-admin-layout :title="$purchase ? 'Edit ' . $purchase->reference() : 'New Purchase'">
 @include('inventory._styles')
+@include('partials._accent-styles')
+@push('styles')
+<style>
+/* Purchase entry: coloured steps, full width, dark total bar. Field names and the item grid are unchanged. */
+.ic-wrap.pf{max-width:none}
+.pf>.ac-hero{margin-bottom:14px}
+.pf .ac-sec{margin-bottom:14px;overflow:visible}.pf .ac-sh{border-radius:13px 13px 0 0}
+.pf-b{padding:14px 16px 16px}
+.pf .ic-label{text-transform:none;letter-spacing:0;font-size:.8rem;color:var(--ef-ink-2)}
+.pf .ic-input:not([readonly]),.pf .ic-select{border-color:var(--ef-border-strong)}
+.pf-more{margin-top:14px;border-radius:12px;background:color-mix(in srgb,var(--ef-info) 5%,var(--ef-surface));border:1px solid color-mix(in srgb,var(--ef-info) 20%,var(--ef-border));padding:10px 14px}
+.pf-more summary{cursor:pointer;font-weight:750;font-size:.86rem;color:var(--ef-ink-2)}.pf-more summary .bi{color:var(--ef-info);margin-right:4px}.pf-more[open] summary{margin-bottom:10px}
+.pf .ic-row--head{background:color-mix(in srgb,var(--ef-emerald) 6%,var(--ef-surface));border-bottom:1px solid var(--ef-border);border-radius:9px;padding:8px 0;color:var(--ef-muted);text-transform:none;letter-spacing:0;font-size:.78rem}
+.pf .ic-sticky{background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));border:0;box-shadow:0 -8px 24px rgba(0,0,0,.16)}
+.pf .ic-total{color:#fff;font-size:1.45rem}.pf .ic-total small{color:var(--ef-gold-hi);text-transform:none;font-size:.78rem}.pf .ic-total .ic-note{color:rgba(255,255,255,.72)}
+.pf #icBillCheck{filter:brightness(1.9)}
+.pf .ic-sticky .ic-btn:not(.ic-btn--gold){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:#fff}
+.pf .ic-sticky .ic-btn--gold{color:var(--ef-ink)}
+@media (max-width:767.98px){.pf-b{padding:12px}.pf .ic-sticky .ic-btn{flex:1 1 130px;padding:10px 12px;font-size:.9rem}.pf .ic-total{flex:1 1 100%}}
+</style>
+@endpush
 @php
     $h = fn ($k, $d = null) => old($k, $purchase?->{$k} ?? ($header[$k] ?? $d));
     $date = old('purchase_date', $purchase?->purchase_date?->toDateString() ?? ($header['purchase_date'] ?? now()->toDateString()));
 @endphp
-<div class="ic-wrap">
-    <div class="ic-head">
-        <a class="ic-back" href="{{ $purchase ? route('inventory.purchases.show', $purchase) : route('inventory.purchases.index') }}"><i class="bi bi-arrow-left"></i> Back</a>
-        <h1>{{ $purchase ? 'Edit purchase ' . $purchase->reference() : 'Bulk purchase entry' }}</h1>
-    </div>
+<div class="ic-wrap pf">
+    <section class="ac-hero">
+        <span class="ac-ic"><i class="bi bi-bag-plus"></i></span>
+        <div class="ac-t">
+            <a class="ac-back" href="{{ $purchase ? route('inventory.purchases.show', $purchase) : route('inventory.purchases.index') }}"><i class="bi bi-arrow-left"></i> {{ $purchase ? 'Back to purchase' : 'Purchases' }}</a>
+            <h1>{{ $purchase ? 'Edit purchase ' . $purchase->reference() : 'Bulk purchase entry' }}</h1>
+            <p>Enter the bill and every item on it. Stock goes up only when the goods are received.</p>
+        </div>
+    </section>
 
     @if($errors->any())
         <div class="ic-err"><strong>Please fix:</strong><ul>@foreach(collect($errors->all())->unique()->take(12) as $e)<li>{{ $e }}</li>@endforeach</ul></div>
@@ -29,7 +54,9 @@
         <input type="hidden" name="client_token" value="{{ old('client_token', $token) }}">
         @if($bill)<input type="hidden" name="bill_id" value="{{ $bill->id }}">@endif
 
-        <div class="ic-card">
+        <section class="ac-sec --info">
+            <h2 class="ac-sh"><i class="bi bi-receipt"></i>Bill details</h2>
+            <div class="pf-b">
             <div class="ic-fields">
                 <div>
                     <label class="ic-label" for="purchase_date">Purchase date</label>
@@ -53,9 +80,9 @@
                     <input class="ic-input" id="invoice_number" name="invoice_number" value="{{ $h('invoice_number') }}" maxlength="100">
                 </div>
             </div>
-            <details style="margin-top:12px" @if($h('supplier_reference') || $h('payment_mode') || $h('notes')) open @endif>
-                <summary class="ic-note" style="cursor:pointer;font-weight:700">More details (payment, reference, notes)</summary>
-                <div class="ic-fields" style="margin-top:12px">
+            <details class="pf-more" @if($h('supplier_reference') || $h('payment_mode') || $h('notes')) open @endif>
+                <summary><i class="bi bi-credit-card"></i> Payment, reference and notes</summary>
+                <div class="ic-fields">
                     <div>
                         <label class="ic-label" for="supplier_reference">Supplier reference</label>
                         <input class="ic-input" id="supplier_reference" name="supplier_reference" value="{{ $h('supplier_reference') }}" maxlength="100">
@@ -83,16 +110,19 @@
                     </div>
                 </div>
             </details>
-        </div>
+            </div>
+        </section>
 
-        <div class="ic-card">
-            <h2>Items bought</h2>
+        <section class="ac-sec --ok">
+            <h2 class="ac-sh"><i class="bi bi-basket"></i>Items bought</h2>
+            <div class="pf-b">
             @include('inventory._grid', [
                 'mode' => 'purchase', 'catalog' => $catalog, 'lines' => $lines,
                 'storageKey' => $purchase ? null : 'ic-purchase-draft-' . auth()->id(),
                 'vendorSelect' => '#vendor_id',
             ])
-        </div>
+            </div>
+        </section>
 
         <div class="ic-sticky">
             <div class="ic-total">

@@ -60,6 +60,7 @@ class InventoryHomeController extends Controller
                 SUM(CASE WHEN current_stock > 0 AND current_stock <= minimum_stock THEN 1 ELSE 0 END) AS low,
                 SUM(CASE WHEN current_stock <= 0 THEN 1 ELSE 0 END) AS out_all,
                 SUM(CASE WHEN current_stock <= 0 AND minimum_stock > 0 THEN 1 ELSE 0 END) AS out_tracked,
+                SUM(CASE WHEN minimum_stock > 0 THEN 1 ELSE 0 END) AS tracked,
                 SUM(CASE WHEN current_stock > 0 THEN current_stock * COALESCE(average_cost, 0) ELSE 0 END) AS value')->first();
             $snapshot = [
                 'total' => (int) $agg->total,
@@ -67,6 +68,7 @@ class InventoryHomeController extends Controller
                 'low' => (int) $agg->low,
                 'out' => (int) $agg->out_all,
                 'outTracked' => (int) $agg->out_tracked,
+                'tracked' => (int) $agg->tracked,   // items with a minimum level; none = low stock cannot be shown
                 'incoming' => PurchaseItem::whereHas('purchase', fn ($q) => $q->whereIn('status', ['approved', 'partially_received']))
                     ->whereRaw('base_quantity - received_base_quantity - closed_base_quantity > 0')->distinct()->count('inventory_item_id'),
                 'value' => $isAdmin || $user->isManager() ? (float) $agg->value : null,
@@ -123,6 +125,9 @@ class InventoryHomeController extends Controller
             + ['openRequests' => (int) collect($req)->only(['submitted', 'approved', 'issued'])->sum()]);
     }
 
+    /** Stock page filters: the tiles, plus the "Needs attention" shortcuts. */
+    private const STOCK_FILTERS = ['in', 'low', 'out', 'incoming', 'short', 'ranout', 'handover'];
+
     /** Central store picture: physical, awaiting handover, available, incoming, pending. */
     public function stock(Request $request): View
     {
@@ -137,13 +142,17 @@ class InventoryHomeController extends Controller
             ->selectRaw('inventory_item_id, SUM(base_quantity - received_base_quantity - closed_base_quantity) as q')->groupBy('inventory_item_id')->pluck('q', 'inventory_item_id');
 
         $search = trim((string) $request->input('q'));
-        $show = in_array($request->input('show'), ['in', 'low', 'out', 'incoming'], true) ? $request->input('show') : '';
+        // last posting per item: tells "ran out" from "never stocked", and shows stock that is not moving
+        $moved = InventoryTransaction::selectRaw('inventory_item_id, MAX(created_at) as d')->groupBy('inventory_item_id')->pluck('d', 'inventory_item_id');
+        $isAdmin = $request->user()->isAdmin();
+
+        $show = in_array($request->input('show'), self::STOCK_FILTERS, true) ? $request->input('show') : '';
         $cat = $request->integer('cat') ?: null;
 
         // Every active item is rendered; filters are applied as `hidden` so the page can re-filter instantly
         // in the browser while links such as ?show=low keep working without JavaScript.
         $items = InventoryItem::with('category')->active()->orderBy('name')->get()
-            ->map(function ($i) use ($awaiting, $pending, $incoming) {
+            ->map(function ($i) use ($awaiting, $pending, $incoming, $moved) {
                 $i->awaiting = (float) ($awaiting[$i->id] ?? 0);
                 $i->physical = round($i->current_stock + $i->awaiting, 3);
                 $i->pending = (float) ($pending[$i->id] ?? 0);
@@ -151,7 +160,19 @@ class InventoryHomeController extends Controller
                 $i->state = $i->isOutOfStock() ? 'out' : ($i->current_stock <= $i->minimum_stock ? 'low' : 'ok');
                 $i->haystack = mb_strtolower(trim($i->name.' '.$i->name_ta.' '.$i->sku.' '.$i->category?->name));
 
-                $i->active = $i->current_stock > 0 || $i->incoming > 0 || $i->pending > 0 || $i->awaiting > 0;
+                $i->last_moved = isset($moved[$i->id]) ? \Illuminate\Support\Carbon::parse($moved[$i->id])->timezone('Asia/Kolkata') : null;
+                $i->value = $i->current_stock > 0 ? $i->current_stock * (float) ($i->average_cost ?? 0) : 0.0;
+                // every filter this item belongs to; the page re-filters on the same list in the browser
+                $i->flags = array_keys(array_filter([
+                    'in' => $i->current_stock > 0,
+                    'low' => $i->state !== 'ok',
+                    'out' => $i->state === 'out',
+                    'incoming' => $i->incoming > 0,
+                    'short' => $i->pending > $i->current_stock,
+                    'ranout' => $i->state === 'out' && $i->last_moved !== null,
+                    'handover' => $i->awaiting > 0,
+                ]));
+                $i->active = $i->current_stock > 0 || $i->incoming > 0 || $i->pending > 0 || $i->awaiting > 0 || $i->last_moved !== null;
 
                 return $i;
             })
@@ -160,19 +181,27 @@ class InventoryHomeController extends Controller
 
         $match = fn ($i) => ($search === '' || str_contains($i->haystack, mb_strtolower($search)))
             && (! $cat || $i->inventory_category_id === $cat)
-            && match ($show) {
-                'low' => $i->state !== 'ok', 'out' => $i->state === 'out', 'in' => $i->current_stock > 0, 'incoming' => $i->incoming > 0, default => true,
-            };
+            && ($show === '' || in_array($show, $i->flags, true));
         $shown = $items->filter($match)->pluck('id')->flip();
 
-        $counts = [
-            'all' => $items->count(),
-            'low' => $items->where('state', '!=', 'ok')->count(),
-            'out' => $items->where('state', 'out')->count(),
-            'in' => $items->where('current_stock', '>', 0)->count(),
-            'incoming' => $items->where('incoming', '>', 0)->count(),
-        ];
+        $flagCounts = $items->flatMap(fn ($i) => $i->flags)->countBy();
+        $counts = ['all' => $items->count(), 'nomin' => $items->where('minimum_stock', '<=', 0)->count()];
+        foreach (self::STOCK_FILTERS as $f) {
+            $counts[$f] = (int) ($flagCounts[$f] ?? 0);
+        }
         $categories = $items->pluck('category')->filter()->unique('id')->sortBy('name')->values();
+
+        // stock by category: stocked share for everyone, rupee value for admin only (cost is hidden from others)
+        $byCategory = $items->whereNotNull('category')->groupBy('inventory_category_id')->map(fn ($g) => (object) [
+            'id' => $g->first()->inventory_category_id,
+            'name' => $g->first()->category->name,
+            'total' => $g->count(),
+            'in' => $g->where('current_stock', '>', 0)->count(),
+            'value' => $isAdmin ? $g->sum('value') : null,
+        ])->sortBy([fn ($a, $b) => $b->value <=> $a->value, fn ($a, $b) => $b->in <=> $a->in, fn ($a, $b) => strcasecmp($a->name, $b->name)])->values();
+
+        $activity = InventoryTransaction::with('item:id,name,unit')->latest('id')->take(6)
+            ->get(['id', 'inventory_item_id', 'type', 'balance_before', 'balance_after', 'created_at']);
 
         // Large catalogues: filter and page on the server (60 rows) instead of sending every item to the phone.
         // Small catalogues keep the all-rows page with instant in-browser filtering.
@@ -184,6 +213,6 @@ class InventoryHomeController extends Controller
                 ['path' => $request->url(), 'query' => $request->except('page')]);
         }
 
-        return view('inventory.stock', compact('items', 'shown', 'search', 'show', 'cat', 'counts', 'categories', 'paged'));
+        return view('inventory.stock', compact('items', 'shown', 'search', 'show', 'cat', 'counts', 'categories', 'paged', 'byCategory', 'activity', 'isAdmin'));
     }
 }

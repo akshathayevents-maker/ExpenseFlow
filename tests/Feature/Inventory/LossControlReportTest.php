@@ -87,3 +87,20 @@ it('shows the movements report as a day-grouped ledger with value summary', func
         ->assertSee('Rice')->assertSee('mv-day', false)->assertSee('₹13,500', false);   // received: 50 kg × (60+61+59+90)
     $this->actingAs($s['admin'])->get(route('inventory.reports.show', ['movements', 'format' => 'csv']))->assertOk();
 });
+
+it('shows the purchases behind each day, totals and the period before', function () {
+    $s = lcScenario();
+    $page = $this->actingAs($s['admin'])->get(route('inventory.reports.show', 'daily-purchases'))->assertOk()
+        ->assertSee('Amount spent each day')->assertSee('Day by day')->assertSee('Shop 90')->assertSee('PO-0000')
+        ->assertSee('₹13,500')          // 50 kg × (60 + 61 + 59 + 90)
+        ->assertSee('everything has arrived')->assertSee('nothing in the 30 days before');
+    expect(substr_count($page->getContent(), 'class="rs-bill '))->toBe(4);
+
+    $ctx = app(LossControlReportService::class)->purchaseContext(['from' => now('Asia/Kolkata')->addDay()->toDateString(), 'to' => now('Asia/Kolkata')->addDays(2)->toDateString()]);
+    expect($ctx['days'])->toBe(2)->and($ctx['previous'])->toBe(13500.0)->and($ctx['suppliers'])->toBe([]);
+
+    // the CSV keeps only the declared columns
+    $csv = $this->get(route('inventory.reports.show', ['daily-purchases', 'format' => 'csv']))->streamedContent();
+    expect(strtok($csv, "\n"))->toBe('Date,Purchases,Lines,"Amount ₹","Received value ₹"');
+    $this->get(route('inventory.reports.show', ['daily-purchases', 'from' => '2020-01-01', 'to' => '2020-01-31']))->assertOk()->assertSee('Nothing in this period');
+});

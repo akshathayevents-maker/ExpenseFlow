@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ExpenseRequestController as AdminExpenseRequestCo
 use App\Http\Controllers\Admin\Inventory\InventoryBillController;
 use App\Http\Controllers\Admin\Inventory\InventoryCategoryController;
 use App\Http\Controllers\Admin\Inventory\InventoryItemController;
+use App\Http\Controllers\Admin\Inventory\OpeningStockController;
 use App\Http\Controllers\Admin\Inventory\StockAlertController;
 use App\Http\Controllers\Admin\LeaveController as AdminLeaveController;
 use App\Http\Controllers\Admin\LeavePolicyController as AdminLeavePolicyController;
@@ -202,6 +203,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role.ad
         Route::resource('categories', InventoryCategoryController::class)->except(['show']);
         Route::patch('categories/{category}/toggle-status', [InventoryCategoryController::class, 'toggleStatus'])
             ->name('categories.toggle-status');
+
+        // Opening stock: enter stock in hand + limits for many items at once
+        Route::get('opening-stock', [OpeningStockController::class, 'index'])->name('opening.index');
+        Route::get('opening-stock/sheet', [OpeningStockController::class, 'sheet'])->middleware('throttle:20,1')->name('opening.sheet');
+        Route::post('opening-stock', [OpeningStockController::class, 'store'])->middleware('throttle:20,1')->name('opening.store');
 
         // Items + stock transactions
         Route::get('items', [InventoryItemController::class, 'index'])->name('items.index');

@@ -48,7 +48,7 @@ class InventoryService
 
             $unitCost = $context['unit_cost'] ?? null;
             $updates = ['current_stock' => $after];
-            if ($signedQuantity > 0 && $unitCost !== null && $unitCost > 0 && in_array($type, ['purchase', 'purchase_receipt'], true)) {
+            if ($signedQuantity > 0 && $unitCost !== null && $unitCost > 0 && in_array($type, ['opening', 'purchase', 'purchase_receipt'], true)) {
                 $updates['average_cost'] = $this->recalcAverageCost($locked, $before, $signedQuantity, (float) $unitCost);
             }
             $locked->update($updates);
@@ -151,6 +151,24 @@ class InventoryService
             }
 
             return $this->post($locked, $diff, $type, $user, ['notes' => $notes]);
+        });
+    }
+
+    /**
+     * First balance of an item that was never in the ledger (going live with stock already on the shelf).
+     * Allowed once per item: after any movement, use adjustStock() so the correction is visible as one.
+     */
+    public function openingStock(InventoryItem $item, float $quantity, User $user, ?float $unitCost = null, ?string $notes = null): InventoryTransaction
+    {
+        return DB::transaction(function () use ($item, $quantity, $user, $unitCost, $notes) {
+            $locked = InventoryItem::lockForUpdate()->findOrFail($item->id);
+            if ((float) $locked->current_stock != 0.0 || $locked->transactions()->exists()) {
+                throw new RuntimeException("{$locked->name} already has stock entries; use a stock count instead.");
+            }
+
+            return $this->post($locked, abs($quantity), 'opening', $user, [
+                'notes' => $notes ?? 'Opening stock', 'unit_cost' => $unitCost, 'reference_label' => 'Opening stock',
+            ]);
         });
     }
 

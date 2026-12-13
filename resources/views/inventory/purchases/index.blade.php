@@ -4,19 +4,24 @@
 @push('styles')
 <style>
 /* Purchases workspace — lifecycle overview, toolbar, data table (cards on phones), insight rail. --ef-* tokens. */
-.pw{display:flex;flex-direction:column;gap:14px;max-width:1600px}
-.pw-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;padding-bottom:12px;border-bottom:1px solid var(--ef-border)}
+.pw{display:flex;flex-direction:column;gap:14px;max-width:none}
+.pw-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 18px;border-radius:16px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)))}
+.pw-hic{flex:0 0 auto;width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;background:color-mix(in srgb,var(--ef-gold) 22%,transparent);color:var(--ef-gold-hi)}
 .pw-title{flex:1 1 240px;min-width:0}
 .pw-eyebrow{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ef-gold)}
-.pw-title h1{margin:2px 0 0;font-size:1.45rem;font-weight:800;letter-spacing:-.02em;color:var(--ef-ink)}
-.pw-title p{margin:2px 0 0;font-size:.84rem;color:var(--ef-muted)}
+.pw-title h1{margin:0;font-size:1.35rem;font-weight:800;color:#fff}
+.pw-title p{margin:2px 0 0;font-size:.84rem;color:rgba(255,255,255,.72)}
+.pw-head .pw-btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff;box-shadow:none}
+.pw-head .pw-btn .bi{color:var(--ef-gold-hi)}
+.pw-head .pw-btn.--main{background:var(--ef-gold);border-color:var(--ef-gold);color:var(--ef-ink)}
+.pw-head .pw-btn.--main .bi{color:inherit}
 .pw-acts{display:flex;gap:8px;flex-wrap:wrap}
 .pw-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink);font-weight:700;font-size:.86rem;text-decoration:none;white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px rgba(19,17,16,.05)}
 .pw-btn:hover{border-color:var(--ef-gold);color:var(--ef-ink)}
 .pw-btn .bi{color:var(--ef-gold)}
 .pw-btn.--main{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
 .pw-btn.--main .bi{color:#f0c97a}
-@media (max-width:639.98px){.pw-acts{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pw-acts .--main{grid-column:1/-1}.pw-title p{display:none}.pw-title h1{font-size:1.25rem}}
+@media (max-width:639.98px){.pw-acts{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pw-acts .--main{grid-column:1/-1}.pw-title p,.pw-hic{display:none}.pw-title h1{font-size:1.25rem}.pw-head{padding:14px}}
 
 /* lifecycle overview: one connected strip */
 .pw-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);overflow:hidden;box-shadow:0 1px 2px rgba(19,17,16,.04)}
@@ -36,10 +41,12 @@
 .pw-stage.--zero strong{color:var(--ef-faint)}
 @media (max-width:639.98px){.pw-stage{padding:9px 10px}.pw-stage strong{font-size:1.1rem}.pw-stage em{display:none}.pw-stage.--act small::after{display:none}}
 
+@media (max-width:1199.98px){.pw-stage{padding-left:9px;padding-right:8px}.pw-stage small{gap:4px;letter-spacing:-.01em}}
 /* body: table + rail */
 .pw-body{display:grid;gap:14px}
 @media (min-width:1500px){.pw-body{grid-template-columns:minmax(0,1fr) 300px;align-items:start}}
 .pw-panel{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);box-shadow:0 1px 2px rgba(19,17,16,.04);min-width:0}
+.pw-list{container:pwl / inline-size;overflow:hidden}   /* the list lays itself out by its own width, not the screen's */
 
 /* toolbar */
 .pw-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--ef-border)}
@@ -65,7 +72,7 @@
 .pw-th,.pw-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:11px 14px}
 .pw-th{display:none}
 .pw-row{border-top:1px solid var(--ef-border)}
-@media (max-width:899.98px){.pw-sup{order:0}.pw-amt{order:1}.pw-state{order:2}.pw-act{order:3}}
+@container pwl (max-width:819.98px){.pw-sup{order:0}.pw-amt{order:1}.pw-state{order:2}.pw-act{order:3}}
 .pw-row:first-child{border-top:0}
 .pw-row:hover{background:var(--ef-bg-subtle)}
 .pw-sup{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none;color:var(--ef-ink)}
@@ -77,10 +84,10 @@
 .pw-ref{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.74rem}
 .pw-c-date,.pw-c-items{display:none}
 .pw-amt{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:.94rem;white-space:nowrap}
-.pw-state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;grid-column:1/-1;padding-left:46px}
+.pw-state{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding-left:46px;min-width:0}
 .pw-state .ic-chip{font-size:.68rem}
 .pw-prog{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;color:var(--ef-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pw-prog i{display:block;width:56px;height:5px;border-radius:5px;background:rgba(100,82,42,.12);overflow:hidden}
+.pw-prog i{display:block;width:36px;height:5px;border-radius:5px;background:rgba(100,82,42,.12);overflow:hidden}
 .pw-prog i span{display:block;height:100%;background:#3b6ea5}
 .pw-prog.--done i span{background:var(--ef-emerald)}
 .pw-bill{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;color:var(--ef-faint);white-space:nowrap}
@@ -91,15 +98,19 @@
 .pw-do.--primary{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
 .pw-do.--primary .bi{color:#f0c97a}
 .pw-do.--ghost{border-color:transparent;color:var(--ef-muted)}
-@media (max-width:899.98px){.pw-act{grid-column:1/-1;padding-left:46px;justify-content:flex-start}.pw-act:empty{display:none}}
-@media (min-width:900px){
-  .pw-th,.pw-row{grid-template-columns:minmax(200px,1fr) 100px 200px 100px 104px;gap:14px}
+@container pwl (max-width:819.98px){.pw-row{grid-template-columns:minmax(0,1fr) auto auto}.pw-sup{grid-column:1/3}.pw-act{grid-column:2/4}.pw-do.--ghost{padding:4px 0}.pw-act{align-self:end}}
+@container pwl (min-width:820px){
+  .pw-th,.pw-row{grid-template-columns:minmax(150px,1fr) 90px 188px 100px 98px 84px 96px;gap:12px}
+  .pw-row{padding:8px 14px}
   .pw-th{display:grid;padding:8px 14px;background:var(--ef-bg-subtle);border-bottom:1px solid var(--ef-border);font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ef-muted)}
   .pw-th .--r{text-align:right}
   .pw-c-date,.pw-c-items{display:block;font-size:.84rem;font-variant-numeric:tabular-nums;color:var(--ef-ink)}
   .pw-c-items{text-align:center}
   .pw-c-date small{display:block;font-size:.7rem;color:var(--ef-muted)}
-  .pw-state{grid-column:auto;padding-left:0;flex-direction:column;align-items:flex-start;gap:4px}
+  .pw-state{display:contents}
+  .pw-row>*,.pw-state>*{grid-row:1}
+  .pw-sup{grid-column:1}.pw-c-date{grid-column:2}.pw-state .ic-chip{grid-column:3;justify-self:start}.pw-prog{grid-column:4}.pw-bill{grid-column:5;min-width:0}.pw-amt{grid-column:6}.pw-act{grid-column:7}
+  .pw-bill span{overflow:hidden;text-overflow:ellipsis}
   .pw-amt{order:0}
   .pw-sup-s .pw-when{display:none}
 }
@@ -111,9 +122,12 @@
 .pw-foot nav{overflow-x:auto;max-width:100%}
 .pw-foot .pagination{margin:0}
 
+@container pwl (max-width:419.98px){.pw-state{padding-left:0}}
+.pw-dash{display:none}
+@container pwl (min-width:820px){.pw-dash{display:block;grid-column:4;color:var(--ef-faint)}}
 /* insight rail */
 .pw-rail{display:flex;flex-direction:column;gap:14px;min-width:0}
-@media (min-width:640px) and (max-width:1499.98px){.pw-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}}
+@media (min-width:640px) and (max-width:1499.98px){.pw-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:640px) and (max-width:899.98px){.pw-rail{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pw-card{padding:14px}
 .pw-card h2{margin:0 0 10px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ef-muted);display:flex;align-items:center;gap:6px}
@@ -148,6 +162,7 @@
 
 <div class="pw">
     <header class="pw-head">
+        <span class="pw-hic" aria-hidden="true"><i class="bi bi-bag-check"></i></span>
         <div class="pw-title">
             <h1>Purchases</h1>
             <p>Record what you buy, get it approved, then receive goods — stock increases only on receipt.</p>
@@ -173,7 +188,7 @@
     </nav>
 
     <div class="pw-body">
-        <section class="pw-panel" aria-label="Purchase list">
+        <section class="pw-panel pw-list" aria-label="Purchase list">
             <form method="GET" action="{{ route('inventory.purchases.index') }}" class="pw-bar" role="search">
                 @if($current)<input type="hidden" name="stage" value="{{ $current }}">@endif
                 <div class="pw-search"><i class="bi bi-search"></i>
@@ -204,7 +219,7 @@
             </form>
 
             <div class="pw-th" aria-hidden="true">
-                <span>Supplier</span><span>Date</span><span>Status &amp; receipt</span><span class="--r">Amount</span><span class="--r">Action</span>
+                <span>Supplier</span><span>Date</span><span>Status</span><span>Received</span><span>Bill</span><span class="--r">Amount</span><span class="--r">Action</span>
             </div>
 
             <div class="pw-rows">
@@ -226,12 +241,11 @@
                     <div class="pw-c-date">{{ $p->purchase_date->format('d M Y') }}<small>{{ $p->purchase_date->diffForHumans(['parts' => 1, 'short' => false]) }}</small></div>
                     <div class="pw-state">
                         @include('inventory._status', ['label' => $p->statusLabel(), 'tone' => \App\Models\Purchase::statusTone($p->status)])
-                        <span style="display:inline-flex;gap:10px;flex-wrap:wrap">
                             @if($receiving && $lines)
                                 <span class="pw-prog {{ $done >= $lines ? '--done' : '' }}" title="Lines fully received or closed"><i><span style="width:{{ round($done / $lines * 100) }}%"></span></i>{{ $done }}/{{ $lines }} recv.</span>
+                            @else<span class="pw-dash">—</span>
                             @endif
-                            <span class="pw-bill {{ $hasBill ? '--yes' : '' }}"><i class="bi {{ $hasBill ? 'bi-file-earmark-check' : 'bi-file-earmark' }}"></i>{{ $hasBill ? ($p->invoice_number ?: 'Bill attached') : 'No bill' }}</span>
-                        </span>
+                            <span class="pw-bill {{ $hasBill ? '--yes' : '' }}"><i class="bi {{ $hasBill ? 'bi-file-earmark-check' : 'bi-file-earmark' }}"></i><span title="{{ $hasBill ? $p->invoice_number : '' }}">{{ $hasBill ? ($p->invoice_number ?: 'Bill attached') : 'No bill' }}</span></span>
                     </div>
                     <div class="pw-amt">{{ $rs($p->grand_total) }}</div>
                     <div class="pw-act">

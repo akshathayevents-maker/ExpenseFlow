@@ -1,137 +1,28 @@
 <x-admin-layout title="Hall Reports">
+@include('partials._accent-styles')
 @push('styles')
 <style>
 /* ── Hall Reports — ef-rp-* ─────────────────────────────────── */
 .ef-rp-shell {
-    max-width: 1500px;
-    margin: 0 auto;
+    max-width:none;
     padding-bottom: 60px;
 }
 
-/* ── Hero — dark dramatic ──────────────────────────────────── */
-.ef-rp-hero {
-    align-items: end;
-    background: linear-gradient(135deg, #1a1410 0%, #2a2218 50%, #1e1812 100%);
-    border: 1px solid rgba(255,255,255,.07);
-    border-radius: 20px;
-    box-shadow: 0 4px 24px rgba(26,22,18,.16), 0 1px 4px rgba(26,22,18,.1);
-    display: grid;
-    gap: 20px;
-    grid-template-columns: minmax(0, 1fr) auto;
-    margin-bottom: 24px;
-    overflow: hidden;
-    padding: 32px;
-    position: relative;
-}
-.ef-rp-hero::before {
-    background: radial-gradient(circle, rgba(160,114,56,.16) 0%, transparent 68%);
-    border-radius: 50%;
-    content: "";
-    height: 420px;
-    pointer-events: none;
-    position: absolute;
-    right: -80px;
-    top: -140px;
-    width: 420px;
-}
-.ef-rp-hero::after {
-    background: radial-gradient(circle, rgba(26,102,69,.1) 0%, transparent 70%);
-    border-radius: 50%;
-    bottom: -80px;
-    content: "";
-    height: 260px;
-    left: 30%;
-    pointer-events: none;
-    position: absolute;
-    width: 260px;
-}
-.ef-rp-kicker {
-    color: rgba(160,114,56,.9);
-    font-size: .67rem;
-    font-weight: 760;
-    letter-spacing: .17em;
-    text-transform: uppercase;
-}
-.ef-rp-title {
-    color: #fffdfa;
-    font-size: clamp(2rem, 4vw, 3.2rem);
-    font-weight: 780;
-    letter-spacing: -.01em;
-    line-height: 1;
-    margin: 8px 0 10px;
-}
-.ef-rp-subtitle { color: rgba(255,253,250,.55); font-size: .9rem; margin-bottom: 6px; }
-.ef-rp-date     { color: rgba(255,253,250,.32); font-size: .78rem; font-weight: 640; }
-.ef-rp-hero-actions {
-    align-items: flex-start;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: flex-end;
-    position: relative;
-    z-index: 1;
-}
-.ef-rp-hero .ef-btn {
-    background: rgba(255,255,255,.08);
-    border-color: rgba(255,255,255,.14);
-    color: rgba(255,253,250,.85);
-}
-.ef-rp-hero .ef-btn:hover {
-    background: rgba(255,255,255,.14);
-    color: #fffdfa;
-}
-
-/* ── Preset chips ──────────────────────────────────────────── */
-.ef-rp-presets {
-    align-items: center;
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    margin-bottom: 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-}
-.ef-rp-presets::-webkit-scrollbar { display: none; }
-.ef-rp-preset {
-    background: transparent;
-    border: 1.5px solid var(--ef-border-strong);
-    border-radius: 20px;
-    color: var(--ef-muted);
-    display: inline-block;
-    font-size: .73rem;
-    font-weight: 660;
-    padding: 5px 14px;
-    text-decoration: none;
-    transition: border-color .15s, color .15s, background .15s;
-    white-space: nowrap;
-}
-.ef-rp-preset:hover { border-color: var(--ef-ink); color: var(--ef-ink); }
-.ef-rp-preset.--active { background: var(--ef-ink); border-color: var(--ef-ink); color: var(--ef-bg); }
-
 /* ── Filter bar ────────────────────────────────────────────── */
-.ef-rp-filter-bar {
-    background: rgba(255, 253, 250, .96);
-    border: 1px solid var(--ef-border);
-    border-radius: 14px;
-    box-shadow: var(--ef-shadow);
-    margin-bottom: 24px;
-}
 .ef-rp-filter-inner {
     align-items: end;
     display: grid;
     gap: 10px;
     grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-    padding: 16px 18px;
+    padding: 14px 16px 16px;
+    border-top: 1px solid var(--ef-border);
 }
 .ef-rp-filter-label {
-    color: var(--ef-faint);
+    color: var(--ef-muted);
     display: block;
-    font-size: .63rem;
-    font-weight: 680;
-    letter-spacing: .1em;
-    margin-bottom: 5px;
-    text-transform: uppercase;
+    font-size: .76rem;
+    font-weight: 700;
+    margin-bottom: 4px;
 }
 .ef-rp-filter-input,
 .ef-rp-filter-select {
@@ -140,7 +31,8 @@
     border-radius: 9px;
     color: var(--ef-ink);
     font-family: inherit;
-    font-size: .83rem;
+    font-size: .9rem;
+    min-height: 42px;
     padding: 8px 11px;
     transition: border-color .15s;
     width: 100%;
@@ -167,61 +59,6 @@
     gap: 6px;
 }
 
-/* ── KPI strip ─────────────────────────────────────────────── */
-.ef-rp-kpis {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    margin-bottom: 24px;
-}
-.ef-rp-kpi {
-    background: rgba(255, 253, 250, .92);
-    border: 1px solid var(--ef-border);
-    border-radius: var(--ef-radius);
-    box-shadow: var(--ef-shadow);
-    min-height: 118px;
-    padding: 18px;
-    transition: border-color .18s var(--ef-ease), box-shadow .18s var(--ef-ease);
-}
-.ef-rp-kpi:hover {
-    border-color: var(--ef-border-strong);
-    box-shadow: var(--ef-shadow-hover);
-}
-.ef-rp-kpi-label {
-    color: var(--ef-faint);
-    font-size: .65rem;
-    font-weight: 760;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-}
-.ef-rp-kpi-val {
-    color: var(--ef-ink);
-    font-size: 1.4rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 780;
-    line-height: 1;
-    margin-top: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.ef-rp-kpi-val.--lg { font-size: 1.6rem; }
-.ef-rp-kpi-val.--sm { font-size: 1.1rem; }
-.ef-rp-kpi-note { color: var(--ef-muted); font-size: .72rem; margin-top: 6px; }
-.ef-rp-kpi-bar {
-    background: rgba(20, 20, 18, .07);
-    border-radius: 2px;
-    height: 3px;
-    margin-top: 10px;
-    overflow: hidden;
-}
-.ef-rp-kpi-bar-fill {
-    background: var(--ef-gold);
-    border-radius: 2px;
-    height: 100%;
-    transition: width .8s ease;
-}
-
 /* ── Analytics grid ────────────────────────────────────────── */
 .ef-rp-analytics {
     display: grid;
@@ -234,24 +71,32 @@
 .ef-rp-card {
     background: rgba(255, 253, 250, .96);
     border: 1px solid var(--ef-border);
-    border-radius: 18px;
+    border-radius: 14px;
     box-shadow: var(--ef-shadow);
     overflow: hidden;
 }
+.ef-rp-card { --acc: var(--ef-gold); }
+.ef-rp-card.--info { --acc: var(--ef-info); }
+.ef-rp-card.--ok { --acc: var(--ef-emerald); }
+.ef-rp-card.--teal { --acc: var(--ef-teal); }
+.ef-rp-card.--warn { --acc: var(--ef-amber); }
+.ef-rp-card.--grey { --acc: var(--ef-bluegray); }
 .ef-rp-card-head {
     align-items: center;
+    background: color-mix(in srgb, var(--acc) 7%, var(--ef-surface));
     border-bottom: 1px solid var(--ef-border);
     display: flex;
+    gap: 10px;
     justify-content: space-between;
-    padding: 16px 20px;
+    padding: 12px 16px;
 }
+.ef-rp-card-title .bi { color: var(--acc); margin-right: 6px; }
 .ef-rp-card-title {
     color: var(--ef-ink);
-    font-size: .82rem;
-    font-weight: 720;
-    letter-spacing: .01em;
+    font-size: .95rem;
+    font-weight: 800;
 }
-.ef-rp-card-meta { color: var(--ef-faint); font-size: .72rem; }
+.ef-rp-card-meta { color: var(--ef-muted); font-size: .76rem; }
 .ef-rp-card-body { padding: 20px; }
 
 /* ── Chart ─────────────────────────────────────────────────── */
@@ -265,8 +110,8 @@
 .ef-rp-pdist-meta { color: var(--ef-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .ef-rp-pdist-track {
     background: rgba(20, 20, 18, .06);
-    border-radius: 3px;
-    height: 6px;
+    border-radius: 5px;
+    height: 10px;
     overflow: hidden;
     width: 100%;
 }
@@ -275,9 +120,9 @@
     height: 100%;
     transition: width .8s ease;
 }
-.ef-rp-pdist-fill.--paid    { background: rgba(42, 122, 84, .75); }
-.ef-rp-pdist-fill.--partial { background: rgba(48, 80, 160, .65); }
-.ef-rp-pdist-fill.--pending { background: rgba(160, 114, 56, .65); }
+.ef-rp-pdist-fill.--paid    { background: var(--ef-emerald); }
+.ef-rp-pdist-fill.--partial { background: var(--ef-info); }
+.ef-rp-pdist-fill.--pending { background: var(--ef-amber); }
 .ef-rp-pdist-empty {
     align-items: center;
     color: var(--ef-faint);
@@ -303,13 +148,12 @@
 }
 .ef-rp-table thead th {
     border-bottom: 1.5px solid var(--ef-border-strong);
-    color: var(--ef-faint);
-    font-size: .63rem;
-    font-weight: 760;
-    letter-spacing: .12em;
-    padding: 0 16px 10px;
+    background: var(--ef-bg-subtle);
+    color: var(--ef-muted);
+    font-size: .76rem;
+    font-weight: 750;
+    padding: 9px 16px;
     text-align: left;
-    text-transform: uppercase;
     white-space: nowrap;
 }
 .ef-rp-table thead th.r { text-align: right; }
@@ -336,13 +180,14 @@
 .ef-rp-share {
     background: rgba(20, 20, 18, .06);
     border-radius: 2px;
-    height: 4px;
-    margin-top: 5px;
+    height: 6px;
+    margin-top: 6px;
     overflow: hidden;
-    width: 72px;
+    width: 100%;
+    max-width: 260px;
 }
 .ef-rp-share-fill {
-    background: rgba(160, 114, 56, .55);
+    background: var(--acc);
     border-radius: 2px;
     height: 100%;
 }
@@ -351,11 +196,11 @@
 .ef-rp-chip {
     border-radius: 6px;
     display: inline-block;
-    font-size: .59rem;
-    font-weight: 760;
-    letter-spacing: .08em;
-    padding: 2px 7px;
-    text-transform: uppercase;
+    font-size: .72rem;
+    font-weight: 750;
+    padding: 3px 9px;
+    text-transform: capitalize;
+    white-space: nowrap;
 }
 .ef-rp-chip.--confirmed { background: rgba(60,140,100,.1); border: 1px solid rgba(60,140,100,.2); color: #2a7a54; }
 .ef-rp-chip.--completed { background: rgba(60,90,160,.1);  border: 1px solid rgba(60,90,160,.2);  color: #3050a0; }
@@ -374,20 +219,6 @@
     width: 60px;
 }
 .ef-rp-coll-fill { background: rgba(42, 122, 84, .6); border-radius: 2px; height: 100%; }
-
-/* ── Period label ──────────────────────────────────────────── */
-.ef-rp-period-note {
-    background: rgba(180, 145, 90, .07);
-    border: 1px solid rgba(180, 145, 90, .15);
-    border-radius: 8px;
-    color: #8a6c3a;
-    display: inline-flex;
-    font-size: .72rem;
-    font-weight: 640;
-    gap: 6px;
-    margin-bottom: 20px;
-    padding: 6px 12px;
-}
 
 /* ── Empty state ───────────────────────────────────────────── */
 .ef-rp-empty {
@@ -415,31 +246,24 @@
 .ef-rp-flash.--success { background: rgba(60,140,100,.08); border: 1px solid rgba(60,140,100,.2); color: #2a7a54; }
 .ef-rp-flash.--error   { background: rgba(141,74,60,.08); border: 1px solid rgba(141,74,60,.2); color: var(--ef-danger); }
 
+/* Booking rows: coloured edge by payment state */
+.ef-rp-table tbody tr.--p-paid td:first-child { box-shadow: inset 4px 0 0 var(--ef-emerald); }
+.ef-rp-table tbody tr.--p-partial td:first-child { box-shadow: inset 4px 0 0 var(--ef-info); }
+.ef-rp-table tbody tr.--p-pending td:first-child { box-shadow: inset 4px 0 0 var(--ef-amber); }
+.ef-rp-table tbody tr.--p-off { opacity: .6; }
+
 /* ── Responsive ────────────────────────────────────────────── */
-@media (max-width: 1399.98px) {
-    .ef-rp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @media (max-width: 1199.98px) {
-    .ef-rp-hero { grid-template-columns: minmax(0, 1fr); padding: 28px; }
-    .ef-rp-hero-actions { justify-content: flex-start; }
     .ef-rp-analytics { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 991.98px) {
     .ef-rp-perf-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767.98px) {
-    .ef-rp-hero { padding: 20px; }
-    .ef-rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ef-rp-title { font-size: clamp(1.6rem, 6vw, 2.2rem); }
     .ef-rp-chart-wrap { height: 200px; }
     .ef-rp-filter-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ef-rp-filter-input, .ef-rp-filter-select { font-size: 16px; }
     .ef-rp-table .mob-hide { display: none; }
-    .ef-rp-kpi-val { font-size: 1.1rem; }
-    .ef-rp-kpi-val.--lg { font-size: 1.2rem; }
-}
-@media (max-width: 479.98px) {
-    .ef-rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ef-rp-filter-inner { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
 @endpush
@@ -486,42 +310,37 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
 
 <div class="ef-rp-shell">
 
-    {{-- Hero ─────────────────────────────────────────────────── --}}
-    <div class="ef-rp-hero">
-        <div>
-            <p class="ef-rp-kicker">Venue Analytics</p>
-            <h1 class="ef-rp-title">Hall Reports</h1>
-            <p class="ef-rp-subtitle">Hospitality analytics and venue performance insights</p>
-            <p class="ef-rp-date">{{ now()->format('l, d F Y') }}</p>
+    <div class="ac-page" style="margin-bottom:14px">
+    <section class="ac-hero">
+        <span class="ac-ic"><i class="bi bi-building"></i></span>
+        <div class="ac-t">
+            <h1>Hall Reports</h1>
+            <p>{{ request('date_from') && request('date_to') ? \Carbon\Carbon::parse(request('date_from'))->format('d M Y').' – '.\Carbon\Carbon::parse(request('date_to'))->format('d M Y') : (request('date_from') ? 'From '.\Carbon\Carbon::parse(request('date_from'))->format('d M Y') : (request('date_to') ? 'Up to '.\Carbon\Carbon::parse(request('date_to'))->format('d M Y') : 'All dates')) }} · {{ $summary['active_bookings'] }} {{ Str::plural('booking', $summary['active_bookings']) }}@if($summary['cancelled']) · {{ $summary['cancelled'] }} cancelled @endif</p>
         </div>
-        <div class="ef-rp-hero-actions">
-            <button onclick="window.print()" class="ef-btn">
-                <i class="bi bi-printer"></i> Print
-            </button>
-            <a href="{{ route('hall.bookings.index') }}" class="ef-btn">
-                <i class="bi bi-calendar2-event"></i> All Bookings
-            </a>
+        <div class="ac-act">
+            <button type="button" onclick="window.print()" class="ac-b"><i class="bi bi-printer"></i> Print</button>
+            <a href="{{ route('hall.bookings.index') }}" class="ac-b --main"><i class="bi bi-calendar2-event"></i> All bookings</a>
         </div>
-    </div>
-
-    {{-- Flash handled by global toast in admin-layout — no page-level duplicate --}}
+    </section>
 
     {{-- Date presets ──────────────────────────────────────────── --}}
-    <div class="ef-rp-presets">
+    <nav class="ac-per" aria-label="Period">
         @foreach($presets as $key => $p)
             @php
                 $url = $key === 'all'
                     ? route('hall.reports.index')
                     : route('hall.reports.index', ['date_from' => $p['from'], 'date_to' => $p['to']]);
             @endphp
-            <a href="{{ $url }}" class="ef-rp-preset {{ $activePreset === $key ? '--active' : '' }}">
+            <a href="{{ $url }}" class="{{ $activePreset === $key ? '--on' : '' }}">
                 {{ $p['label'] }}
             </a>
         @endforeach
-    </div>
+    </nav>
 
-    {{-- Filter bar ───────────────────────────────────────────── --}}
-    <div class="ef-rp-filter-bar">
+    {{-- Filters: folded away until needed --}}
+    @php $on = collect(['booking_type', 'hall_id', 'event_type', 'payment_status', 'status'])->filter(fn ($k) => request()->filled($k))->count() + ($activePreset === 'none' && (request()->filled('date_from') || request()->filled('date_to')) ? 1 : 0); @endphp
+    <details class="ac-sec ac-flt" @if($on) open @endif>
+        <summary><i class="bi bi-funnel-fill"></i> Filters @if($on)<span class="ac-n">{{ $on }} on</span>@endif<i class="bi bi-chevron-down"></i></summary>
         <form method="GET" id="rpFilterForm">
             <div class="ef-rp-filter-inner">
                 <div>
@@ -591,64 +410,16 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
                 </div>
             </div>
         </form>
-    </div>
+    </details>
 
-    {{-- Period note ───────────────────────────────────────────── --}}
-    @if($hasFilter || $bookings->count())
-    <div style="margin-bottom:20px;">
-        <span class="ef-rp-period-note">
-            <i class="bi bi-funnel-fill"></i>
-            @if(request('date_from') && request('date_to'))
-                {{ \Carbon\Carbon::parse(request('date_from'))->format('d M Y') }}
-                – {{ \Carbon\Carbon::parse(request('date_to'))->format('d M Y') }}
-                ·
-            @elseif(request('date_from'))
-                From {{ \Carbon\Carbon::parse(request('date_from'))->format('d M Y') }} ·
-            @endif
-            {{ $summary['active_bookings'] }} {{ Str::plural('booking', $summary['active_bookings']) }}
-            @if($summary['cancelled'])
-                · {{ $summary['cancelled'] }} cancelled
-            @endif
-        </span>
-    </div>
-    @endif
-
-    {{-- KPI strip ────────────────────────────────────────────── --}}
-    <div class="ef-rp-kpis">
-        <div class="ef-rp-kpi">
-            <div class="ef-rp-kpi-label">Total Revenue</div>
-            <div class="ef-rp-kpi-val --lg">₹{{ number_format($summary['total_revenue']) }}</div>
-            <div class="ef-rp-kpi-note">{{ $summary['active_bookings'] }} active {{ Str::plural('booking', $summary['active_bookings']) }}</div>
-        </div>
-        <div class="ef-rp-kpi">
-            <div class="ef-rp-kpi-label">Collected</div>
-            <div class="ef-rp-kpi-val --lg">₹{{ number_format($summary['total_collected']) }}</div>
-            <div class="ef-rp-kpi-note">of ₹{{ number_format($summary['total_revenue']) }}</div>
-            <div class="ef-rp-kpi-bar"><div class="ef-rp-kpi-bar-fill" style="width:{{ $summary['collection_rate'] }}%"></div></div>
-        </div>
-        <div class="ef-rp-kpi">
-            <div class="ef-rp-kpi-label">Pending Balance</div>
-            <div class="ef-rp-kpi-val --lg" style="{{ $summary['total_balance'] > 0 ? 'color:var(--ef-danger)' : '' }}">
-                ₹{{ number_format($summary['total_balance']) }}
-            </div>
-            <div class="ef-rp-kpi-note">Outstanding amount</div>
-        </div>
-        <div class="ef-rp-kpi">
-            <div class="ef-rp-kpi-label">Total Bookings</div>
-            <div class="ef-rp-kpi-val --lg">{{ $summary['total_bookings'] }}</div>
-            <div class="ef-rp-kpi-note">{{ $summary['total_people'] ? number_format($summary['total_people']).' guests' : 'No data' }}</div>
-        </div>
-        <div class="ef-rp-kpi">
-            <div class="ef-rp-kpi-label">Collection Rate</div>
-            <div class="ef-rp-kpi-val --lg">{{ $summary['collection_rate'] }}<span style="font-size:.85rem;font-weight:640">%</span></div>
-            <div class="ef-rp-kpi-note">Payment efficiency</div>
-            <div class="ef-rp-kpi-bar"><div class="ef-rp-kpi-bar-fill" style="width:{{ $summary['collection_rate'] }}%"></div></div>
-        </div>
-        <div class="ef-rp-kpi">
-            <div class="ef-rp-kpi-label">Avg per Event</div>
-            <div class="ef-rp-kpi-val">₹{{ number_format($summary['avg_revenue']) }}</div>
-            <div class="ef-rp-kpi-note">Average booking value</div>
-        </div>
+    <section class="ac-tiles" aria-label="Summary">
+        <div class="ac-tile --gold"><small><i class="bi bi-currency-rupee"></i>Total revenue</small><b>₹{{ number_format($summary['total_revenue']) }}</b><em>{{ $summary['active_bookings'] }} active {{ Str::plural('booking', $summary['active_bookings']) }}</em></div>
+        <div class="ac-tile --ok"><small><i class="bi bi-cash-coin"></i>Collected</small><b>₹{{ number_format($summary['total_collected']) }}</b><em>{{ $summary['collection_rate'] }}% of revenue</em><span class="ac-bar"><i style="width:{{ $summary['collection_rate'] }}%"></i></span></div>
+        <div class="ac-tile {{ $summary['total_balance'] > 0 ? '--bad' : '--ok' }}"><small><i class="bi bi-hourglass-split"></i>Pending balance</small><b>₹{{ number_format($summary['total_balance']) }}</b><em>{{ $summary['total_balance'] > 0 ? 'still to collect' : 'nothing to collect' }}</em></div>
+        <div class="ac-tile --info"><small><i class="bi bi-calendar-check"></i>Total bookings</small><b>{{ $summary['total_bookings'] }}</b><em>{{ $summary['cancelled'] ? $summary['cancelled'].' cancelled' : 'none cancelled' }}</em></div>
+        <div class="ac-tile --teal"><small><i class="bi bi-people"></i>Guests</small><b>{{ number_format($summary['total_people']) }}</b><em>{{ $summary['active_bookings'] ? number_format($summary['total_people'] / $summary['active_bookings']).' per booking' : 'no bookings' }}</em></div>
+        <div class="ac-tile --grey"><small><i class="bi bi-graph-up"></i>Average booking</small><b>₹{{ number_format($summary['avg_revenue']) }}</b><em>value per event</em></div>
+    </section>
     </div>
 
     {{-- Analytics: chart + payment dist ─────────────────────── --}}
@@ -657,7 +428,7 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
         {{-- Revenue trend chart --}}
         <div class="ef-rp-card">
             <div class="ef-rp-card-head">
-                <span class="ef-rp-card-title">Revenue Trend</span>
+                <span class="ef-rp-card-title"><i class="bi bi-bar-chart-fill"></i>Revenue Trend</span>
                 <span class="ef-rp-card-meta">Last 6 months · all bookings</span>
             </div>
             <div class="ef-rp-card-body">
@@ -668,9 +439,9 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
         </div>
 
         {{-- Payment distribution --}}
-        <div class="ef-rp-card">
+        <div class="ef-rp-card --ok">
             <div class="ef-rp-card-head">
-                <span class="ef-rp-card-title">Payment Status</span>
+                <span class="ef-rp-card-title"><i class="bi bi-wallet2"></i>Payment Status</span>
                 <span class="ef-rp-card-meta">{{ $summary['active_bookings'] }} bookings</span>
             </div>
             @if($pdistTotal > 0)
@@ -703,21 +474,6 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
                     </div>
                 </div>
 
-                {{-- Summary amounts --}}
-                <div style="border-top:1px solid var(--ef-border);display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:16px;">
-                    <div style="text-align:center">
-                        <div style="color:var(--ef-faint);font-size:.62rem;font-weight:760;letter-spacing:.1em;text-transform:uppercase">Paid</div>
-                        <div style="color:#2a7a54;font-size:.96rem;font-variant-numeric:tabular-nums;font-weight:760;margin-top:6px;">{{ $summary['pay_paid'] }}</div>
-                    </div>
-                    <div style="text-align:center">
-                        <div style="color:var(--ef-faint);font-size:.62rem;font-weight:760;letter-spacing:.1em;text-transform:uppercase">Partial</div>
-                        <div style="color:#3050a0;font-size:.96rem;font-variant-numeric:tabular-nums;font-weight:760;margin-top:6px;">{{ $summary['pay_partial'] }}</div>
-                    </div>
-                    <div style="text-align:center">
-                        <div style="color:var(--ef-faint);font-size:.62rem;font-weight:760;letter-spacing:.1em;text-transform:uppercase">Pending</div>
-                        <div style="color:#8a6020;font-size:.96rem;font-variant-numeric:tabular-nums;font-weight:760;margin-top:6px;">{{ $summary['pay_pending'] }}</div>
-                    </div>
-                </div>
             </div>
             @else
             <div class="ef-rp-pdist-empty">No booking data</div>
@@ -729,9 +485,9 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
     <div class="ef-rp-perf-grid">
 
         {{-- By hall --}}
-        <div class="ef-rp-card">
+        <div class="ef-rp-card --info">
             <div class="ef-rp-card-head">
-                <span class="ef-rp-card-title">Hall Performance</span>
+                <span class="ef-rp-card-title"><i class="bi bi-building"></i>Hall Performance</span>
                 <span class="ef-rp-card-meta">By revenue</span>
             </div>
             @if($summary['by_hall']->count())
@@ -741,7 +497,7 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
                         <tr>
                             <th>Hall</th>
                             <th class="r">Bookings</th>
-                            <th class="r">Guests</th>
+                            <th class="r mob-hide">Guests</th>
                             <th class="r">Revenue</th>
                         </tr>
                     </thead>
@@ -769,9 +525,9 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
         </div>
 
         {{-- By event type --}}
-        <div class="ef-rp-card">
+        <div class="ef-rp-card --teal">
             <div class="ef-rp-card-head">
-                <span class="ef-rp-card-title">Event Type Breakdown</span>
+                <span class="ef-rp-card-title"><i class="bi bi-stars"></i>Event Type Breakdown</span>
                 <span class="ef-rp-card-meta">By revenue</span>
             </div>
             @if($summary['by_event']->count())
@@ -781,7 +537,7 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
                         <tr>
                             <th>Event</th>
                             <th class="r">Bookings</th>
-                            <th class="r">Share</th>
+                            <th class="r mob-hide">Share</th>
                             <th class="r">Revenue</th>
                         </tr>
                     </thead>
@@ -813,9 +569,9 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
 
     {{-- Booking type breakdown ──────────────────────────────── --}}
     @if($summary['by_booking_type']->count())
-    <div class="ef-rp-card" style="margin-bottom:16px">
+    <div class="ef-rp-card --warn" style="margin-bottom:16px">
         <div class="ef-rp-card-head">
-            <span class="ef-rp-card-title">Booking Type Breakdown</span>
+            <span class="ef-rp-card-title"><i class="bi bi-ui-checks-grid"></i>Booking Type Breakdown</span>
             <span class="ef-rp-card-meta">Hall Only · Hall + Food · Food Only</span>
         </div>
         <div class="ef-rp-table-wrap">
@@ -824,7 +580,7 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
                     <tr>
                         <th>Type</th>
                         <th class="r">Bookings</th>
-                        <th class="r">Guests</th>
+                        <th class="r mob-hide">Guests</th>
                         <th class="r">Revenue</th>
                     </tr>
                 </thead>
@@ -852,9 +608,9 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
     @endif
 
     {{-- Booking detail table ─────────────────────────────────── --}}
-    <div class="ef-rp-card">
+    <div class="ef-rp-card --grey">
         <div class="ef-rp-card-head">
-            <span class="ef-rp-card-title">Booking Details</span>
+            <span class="ef-rp-card-title"><i class="bi bi-table"></i>Booking Details</span>
             <span class="ef-rp-card-meta">{{ $bookings->count() }} {{ Str::plural('record', $bookings->count()) }}</span>
         </div>
 
@@ -882,7 +638,7 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
                         $bal     = max(0, $b->total_amount - $coll);
                         $collPct = $b->total_amount > 0 ? min(100, round($coll / $b->total_amount * 100)) : 0;
                     @endphp
-                    <tr class="clickable"
+                    <tr class="clickable {{ $b->status === 'cancelled' ? '--p-off' : '--p-'.$b->payment_status }}"
                         onclick="location.href='{{ route('hall.bookings.show', $b) }}'">
                         <td>
                             <div class="ef-rp-table-name">{{ $b->customer_name }}</div>
@@ -958,12 +714,13 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
             datasets: [{
                 label: 'Revenue',
                 data: revenue,
-                backgroundColor: 'rgba(160, 114, 56, 0.68)',
-                borderColor: 'rgba(160, 114, 56, 0.88)',
-                borderWidth: 1.5,
+                backgroundColor: '#B8893E',
+                borderColor: '#B8893E',
+                borderWidth: 0,
+                maxBarThickness: 46,
                 borderRadius: 6,
-                borderSkipped: false,
-                hoverBackgroundColor: 'rgba(160, 114, 56, 0.86)',
+
+                hoverBackgroundColor: '#93692a',
             }]
         },
         options: {
@@ -987,13 +744,13 @@ $pendingPct = $pdistTotal > 0 ? round($summary['pay_pending'] / $pdistTotal * 10
                 x: {
                     grid: { display: false },
                     border: { display: false },
-                    ticks: { color: 'rgba(20,20,18,.38)', font: { size: 11 } }
+                    ticks: { color: '#77736a', font: { size: 11 } }
                 },
                 y: {
                     grid: { color: 'rgba(20,20,18,.055)', drawBorder: false },
                     border: { display: false, dash: [4, 4] },
                     ticks: {
-                        color: 'rgba(20,20,18,.38)',
+                        color: '#77736a',
                         font: { size: 11 },
                         callback: fmt,
                         maxTicksLimit: 5,

@@ -4,30 +4,25 @@
     $waiting = (int) ($counts['pending'] ?? 0);
     $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 1), '0'), '.');
     $initials = fn ($n) => collect(explode(' ', trim((string) $n)))->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->take(2)->implode('');
-    $tabs = ['' => 'All', 'pending' => 'Waiting', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'];
+    $tabs = [
+        '' => ['All', 'bi-collection', '--info', 'every request'],
+        'pending' => ['Waiting', 'bi-hourglass-split', '--gold', $waiting ? 'need a decision' : 'all caught up'],
+        'approved' => ['Approved', 'bi-check-circle', '--ok', 'leave given'],
+        'rejected' => ['Rejected', 'bi-x-circle', '--bad', 'not given'],
+        'cancelled' => ['Cancelled', 'bi-arrow-counterclockwise', '--grey', 'taken back'],
+    ];
+    // one steady colour per leave type, so the same type looks the same on every card
+    $typeTone = fn ($id) => ['--t1', '--t2', '--t3', '--t4', '--t5'][((int) $id) % 5];
     $items = collect($requests->items());
     $pendingIds = $items->where('status', 'pending');
     // Who else is already off on those days (approved leave overlapping), for staffing decisions.
     $overlap = $pendingIds->mapWithKeys(fn ($r) => [$r->id => \App\Models\LeaveRequest::with('user:id,name')->where('status', 'approved')->where('user_id', '!=', $r->user_id)
         ->whereDate('start_date', '<=', $r->end_date)->whereDate('end_date', '>=', $r->start_date)->get()->pluck('user.name')->filter()->unique()->values()]);
 @endphp
+@include('partials._accent-styles')
 @push('styles')
 <style>
-.lb{display:flex;flex-direction:column;gap:12px;max-width:980px}
-.lb-hero{border-radius:22px;padding:18px 20px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));display:flex;align-items:center;gap:14px}
-.lb-hero>div{flex:1;min-width:0}
-.lb-hero small{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ef-gold-hi)}
-.lb-hero h1{margin:2px 0 0;font-size:1.55rem;font-weight:850;color:#fff}
-.lb-hero p{margin:3px 0 0;font-size:.82rem;color:rgba(255,255,255,.7)}
-.lb-hero a.lb-types{color:var(--ef-gold-hi);font-weight:800;text-decoration:none;font-size:.8rem}
-.lb-count{flex:0 0 auto;padding:10px 16px;border-radius:15px;background:var(--ef-gold);color:var(--ef-ink);text-align:center;text-decoration:none}
-.lb-count strong{display:block;font-size:1.8rem;font-weight:850;line-height:1}.lb-count span{font-size:.72rem;font-weight:800}
-.lb-count.--zero{background:rgba(255,255,255,.1);color:#fff}
-.lb-tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--ef-bg-subtle);border:1px solid var(--ef-border);overflow-x:auto;scrollbar-width:none;align-self:flex-start;max-width:100%}
-.lb-tabs a{flex:0 0 auto;padding:7px 13px;border-radius:9px;font-weight:800;font-size:.82rem;color:var(--ef-muted);text-decoration:none;white-space:nowrap}
-.lb-tabs a.--on{background:var(--ef-surface);color:var(--ef-ink);box-shadow:var(--ef-shadow)}
-.lb-tabs b{margin-left:4px;padding:0 6px;border-radius:999px;background:var(--ef-surface);font-size:.72rem;color:var(--ef-muted)}
-.lb-tabs a.--on b,.lb-tabs a[data-k=pending] b{background:color-mix(in srgb,var(--ef-gold) 22%,transparent);color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
+.lb{display:flex;flex-direction:column;gap:12px;max-width:none;container:lb / inline-size}
 .lb-card{border:1px solid var(--ef-border);border-radius:16px;background:var(--ef-surface);box-shadow:var(--ef-shadow);padding:12px 14px;display:flex;flex-direction:column;gap:10px;border-left:4px solid var(--ef-gold)}
 .lb-who{display:flex;align-items:center;gap:11px}
 .lb-av{width:38px;height:38px;flex:0 0 38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:850;background:var(--ef-ink);color:var(--ef-gold-hi)}
@@ -65,21 +60,40 @@
 .lb-empty{padding:30px 16px;text-align:center;border:1px dashed var(--ef-border);border-radius:16px;color:var(--ef-muted)}
 .lb-empty .bi{display:block;font-size:1.8rem;color:var(--ef-emerald);margin-bottom:4px}
 .lb-h{margin:4px 0 -2px;font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ef-muted)}
-@media (max-width:639.98px){.lb-hero{padding:14px 16px}.lb-hero h1{font-size:1.25rem}.lb-hero p{display:none}.lb-act{grid-template-columns:1fr 1fr}.lb-open{display:none!important}.lb-row{grid-template-columns:36px minmax(0,1fr) auto}.lb-row .lb-rd{display:none}}
+@media (max-width:639.98px){.lb-act{grid-template-columns:1fr 1fr}.lb-open{display:none!important}.lb-row{grid-template-columns:36px minmax(0,1fr) auto}.lb-row .lb-rd{display:none}}
+/* use the whole screen: requests sit side by side, decided rows in two columns */
+.lb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px}
+.lb-cards:has(details[open]){align-items:start}
+.lb-act{margin-top:auto}
+.lb-act:has(.lb-no[open])>form,.lb-act:has(.lb-no[open])>.lb-open{display:none}   /* rejecting: only the reason form */
+@container lb (min-width:860px){
+  .lb-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--ef-border)}
+  .lb-row{border-top:0;background:var(--ef-surface)}.lb-row:last-child:nth-child(odd){grid-column:1/-1}
+}
+/* colour: card and avatar by leave type, decided rows by decision */
+.--t1{--c:var(--ef-info)}.--t2{--c:var(--ef-teal)}.--t3{--c:var(--ef-amber)}.--t4{--c:var(--ef-emerald)}.--t5{--c:var(--ef-bluegray)}
+.lb-card{border-left-color:var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 5%,transparent),transparent 45%),var(--ef-surface)}
+.lb-card .lb-av,.lb-row .lb-av{background:color-mix(in srgb,var(--c) 16%,var(--ef-surface));color:color-mix(in srgb,var(--c) 75%,#000)}
+.lb-type{display:inline-block;padding:1px 8px;border-radius:999px;font-weight:750;background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) 72%,#000)}
+.lb-when{background:color-mix(in srgb,var(--c) 8%,var(--ef-surface));border:1px solid color-mix(in srgb,var(--c) 25%,var(--ef-border))}.lb-when .bi{color:var(--c)}
+.lb-row{border-left:4px solid var(--c)}
+.lb-row.--approved{--c:var(--ef-emerald)}.lb-row.--rejected{--c:var(--ef-danger)}.lb-row.--cancelled{--c:var(--ef-bluegray)}
+.lb-chip.--cancelled{background:color-mix(in srgb,var(--ef-bluegray) 14%,transparent);color:color-mix(in srgb,var(--ef-bluegray) 80%,#000)}
 </style>
 @endpush
 
 <div class="lb">
-    <section class="lb-hero">
-        <div><small>Leave Management</small><h1>Leave Requests</h1>
-            <p>{{ $waiting ? $waiting.' waiting for a decision.' : 'Nothing waiting.' }}@if($prefix === 'admin') · <a class="lb-types" href="{{ route('admin.leave-types.index') }}"><i class="bi bi-sliders"></i> Leave Types</a>@endif</p></div>
-        <a href="{{ route($prefix.'.leave.requests.index', ['status' => 'pending']) }}" class="lb-count {{ $waiting ? '' : '--zero' }}"><strong>{{ $waiting }}</strong><span>waiting</span></a>
+    <section class="ac-hero">
+        <span class="ac-ic"><i class="bi bi-airplane"></i></span>
+        <div class="ac-t"><h1>Leave Requests</h1>
+            <p>{{ $waiting ? $waiting.' waiting for a decision.' : 'Nothing waiting.' }}</p></div>
+        @if($prefix === 'admin')<div class="ac-act"><a class="ac-b" href="{{ route('admin.leave-types.index') }}"><i class="bi bi-sliders"></i> Leave Types</a></div>@endif
     </section>
 
-    <nav class="lb-tabs" aria-label="Filter by status">
-        @foreach($tabs as $k => $l)
+    <nav class="ac-tiles" aria-label="Filter by status">
+        @foreach($tabs as $k => [$l, $i, $c, $note])
             @php $n = $k === '' ? $counts->sum() : (int) ($counts[$k] ?? 0); @endphp
-            <a href="{{ route($prefix.'.leave.requests.index', array_filter(['status' => $k])) }}" data-k="{{ $k }}" class="{{ $status === $k ? '--on' : '' }}">{{ $l }} <b>{{ $n }}</b></a>
+            <a href="{{ route($prefix.'.leave.requests.index', array_filter(['status' => $k])) }}" class="ac-tile {{ $c }} {{ (string) $status === $k ? '--on' : '' }}" @if((string) $status === $k) aria-current="page" @endif><small><i class="bi {{ $i }}"></i>{{ $l }}</small><b>{{ $n }}</b><em>{{ $note }}</em></a>
         @endforeach
     </nav>
 
@@ -87,15 +101,16 @@
 
     @if($pend->isNotEmpty())
         @if($rest->isNotEmpty())<p class="lb-h">Waiting for you</p>@endif
+        <div class="lb-cards">
         @foreach($pend as $r)
             @php
                 $one = $r->start_date->equalTo($r->end_date);
                 $age = (int) $r->created_at->diffInDays(now());
                 $also = $overlap[$r->id] ?? collect();
             @endphp
-            <article class="lb-card">
+            <article class="lb-card {{ $typeTone($r->leave_type_id) }}">
                 <div class="lb-who"><span class="lb-av">{{ $initials($r->user->name ?? '?') }}</span>
-                    <div><a href="{{ route($prefix.'.leave.requests.show', $r) }}" style="color:inherit;text-decoration:none"><b>{{ $r->user->name ?? 'Unknown' }}</b></a><small>{{ $r->leaveType->name ?? 'Leave' }} · asked {{ $r->created_at->format('d M') }}</small></div>
+                    <div><a href="{{ route($prefix.'.leave.requests.show', $r) }}" style="color:inherit;text-decoration:none"><b>{{ $r->user->name ?? 'Unknown' }}</b></a><small><span class="lb-type">{{ $r->leaveType->name ?? 'Leave' }}</span> asked {{ $r->created_at->format('d M') }}</small></div>
                     <span class="lb-age {{ $age >= 2 ? '--late' : '' }}">{{ $age ? 'waiting '.$age.'d' : 'today' }}</span></div>
                 <div class="lb-when">
                     <b><i class="bi bi-calendar-event"></i> {{ $r->start_date->format('D d M') }}@unless($one) → {{ $r->end_date->format('D d M') }}@endunless</b>
@@ -123,13 +138,14 @@
                 </div>
             </article>
         @endforeach
+        </div>
     @endif
 
     @if($rest->isNotEmpty())
         @if($pend->isNotEmpty())<p class="lb-h">Decided</p>@endif
         <div class="lb-list">
             @foreach($rest as $r)
-                <a href="{{ route($prefix.'.leave.requests.show', $r) }}" class="lb-row">
+                <a href="{{ route($prefix.'.leave.requests.show', $r) }}" class="lb-row --{{ $r->status }}">
                     <span class="lb-av">{{ $initials($r->user->name ?? '?') }}</span>
                     <span><b>{{ $r->user->name ?? 'Unknown' }}</b> · {{ $r->leaveType->name ?? 'Leave' }}
                         <small>{{ $r->start_date->format('d M Y') }}@unless($r->start_date->equalTo($r->end_date)) – {{ $r->end_date->format('d M Y') }}@endunless @if($r->is_half_day)· half day @endif @if($r->hasLop())· <span style="color:var(--ef-danger)">{{ $fmt($r->lop_days) }} LOP</span>@endif</small></span>

@@ -54,7 +54,11 @@ class LossControlController extends Controller
         // reports with a purpose-built screen; the rest use the generic table
         $view = view()->exists('inventory.reports.'.$report) ? 'inventory.reports.'.$report : 'inventory.reports.show';
 
-        return view($view, ['report' => $report, 'data' => $data, 'f' => $f, 'reports' => LossControlReportService::REPORTS] + $this->lookups());
+        return view($view, [
+            'report' => $report, 'data' => $data, 'f' => $f, 'reports' => LossControlReportService::REPORTS,
+            'layout' => LossControlReportService::LAYOUT[$report] ?? [], 'period' => $this->reports->period($f),
+            'context' => in_array($report, ['daily-purchases', 'monthly-purchases', 'supplier-purchases'], true) ? $this->reports->purchaseContext($f) : null,
+        ] + $this->lookups());
     }
 
     private function guard(Request $request): void

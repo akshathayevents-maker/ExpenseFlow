@@ -9,7 +9,7 @@ class InventoryTransaction extends Model
 {
     /** Current types + legacy ones (purchase, usage, transfer) kept readable. */
     public const TYPES = [
-        'purchase_receipt', 'material_issue', 'material_return',
+        'opening', 'purchase_receipt', 'material_issue', 'material_return',
         'adjustment', 'correction', 'wastage', 'reversal',
         'purchase', 'usage', 'transfer',
     ];
@@ -63,6 +63,7 @@ class InventoryTransaction extends Model
     public static function typeLabels(): array
     {
         return [
+            'opening' => 'Opening stock',
             'purchase_receipt' => 'Purchase receipt',
             'material_issue' => 'Material issue',
             'material_return' => 'Material return',
@@ -85,6 +86,7 @@ class InventoryTransaction extends Model
     {
         return [
             'purchase' => 'success',
+            'opening' => 'info',
             'purchase_receipt' => 'success',
             'usage' => 'primary',
             'material_issue' => 'primary',

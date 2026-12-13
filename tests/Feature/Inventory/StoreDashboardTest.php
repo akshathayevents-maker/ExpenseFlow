@@ -58,3 +58,12 @@ it('shows stock movement with the real direction of the balance change', functio
         'balance_before' => 10, 'balance_after' => 7, 'created_by' => icUser('admin')->id]);
     $this->actingAs(icUser('admin'))->get(route('inventory.home'))->assertOk()->assertSee('−3 kg')->assertDontSee('+3 kg');
 });
+
+it('does not claim stock is fine when no item has a minimum level', function () {
+    icItem('Saffron', 'g', 0);
+    $this->actingAs(icUser('admin'))->get(route('inventory.home'))->assertOk()
+        ->assertSee('No minimum levels set')->assertDontSee('Nothing is running low');
+
+    icItem('Salt', 'kg', 50, 5);
+    $this->get(route('inventory.home'))->assertOk()->assertSee('Nothing is running low')->assertSee('1 item with a minimum level is above it');
+});

@@ -14,7 +14,7 @@
 @endphp
 @push('styles')
 <style>
-.ot{display:flex;flex-direction:column;gap:12px;max-width:1000px}
+.ot{display:flex;flex-direction:column;gap:12px;max-width:none;container:ot / inline-size}
 .ot-hero{border-radius:22px;padding:18px 20px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));display:flex;flex-direction:column;gap:14px}
 .ot-top{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}.ot-top>div{flex:1;min-width:0}
 .ot-hero small{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ef-gold-hi)}
@@ -29,6 +29,7 @@
 .ot-tabs a.--on{background:var(--ef-surface);color:var(--ef-ink);box-shadow:var(--ef-shadow)}
 .ot-tabs b{margin-left:4px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--ef-gold) 22%,transparent);font-size:.72rem;color:color-mix(in srgb,var(--ef-gold) 70%,#000)}
 .ot-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--ef-border);border-left:4px solid var(--ef-gold);border-radius:16px;background:var(--ef-surface);box-shadow:var(--ef-shadow)}
+.ot-mid2{min-width:0}
 .ot-hrs{min-width:64px;padding:0 6px;height:64px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--ef-ink);color:var(--ef-gold-hi)}
 .ot-hrs strong{font-size:clamp(1rem,4vw,1.3rem);font-weight:850;line-height:1}.ot-hrs span{font-size:.62rem;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .ot-mid{min-width:0}.ot-mid b{display:block;font-size:.98rem}
@@ -54,8 +55,29 @@
 .ot-empty{padding:30px 16px;text-align:center;border:1px dashed var(--ef-border);border-radius:16px;color:var(--ef-muted)}
 .ot-empty .bi{display:block;font-size:1.8rem;color:var(--ef-emerald);margin-bottom:4px}
 @media (max-width:639.98px){.ot-hero{padding:14px 16px}.ot-hero h1{font-size:1.25rem}.ot-add span{display:none}.ot-k strong{font-size:1.15rem}.ot-k span{font-size:.66rem}
-  .ot-card{grid-template-columns:auto minmax(0,1fr)}.ot-go{grid-column:1/-1;justify-content:center}.ot-hrs{min-width:56px;height:56px}
+  .ot-card{grid-template-columns:auto minmax(0,1fr);gap:8px 12px}.ot-mid2{grid-column:1/-1}.ot-mid2 .ot-tags{margin-top:0}.ot-go{grid-column:1/-1;justify-content:center}.ot-hrs{min-width:56px;height:56px}
   .ot-row{grid-template-columns:36px minmax(0,1fr) auto}.ot-row .ot-r.--h{display:none}.ot-row .ot-chip{grid-column:2/-1;justify-self:start}}
+/* requests as one tight list; on laptop each one is a single line: hours · who and when · tags and reason · review */
+.ot-cards{display:flex;flex-direction:column;gap:10px}
+.ot-hrs{width:72px;min-width:72px;padding:0}.ot-hrs strong{font-size:1.15rem;font-variant-numeric:tabular-nums}
+.ot-tag{border:1px solid var(--ef-border)}
+@container ot (min-width:560px) and (max-width:819.98px){.ot-card{gap:4px 14px}.ot-hrs,.ot-go{grid-row:1/3}.ot-go{grid-column:3}.ot-mid2{grid-column:2;grid-row:2}}
+@media (max-width:639.98px){.ot-hrs{width:60px;min-width:60px}.ot-hrs strong{font-size:1rem}.ot-go{padding:8px 14px}.ot-k span{line-height:1.3;display:block;margin-top:3px}}
+@container ot (min-width:820px){
+  .ot-cards{gap:0;border:1px solid var(--ef-border);border-radius:16px;background:var(--ef-surface);box-shadow:var(--ef-shadow);overflow:hidden}
+  .ot-card{grid-template-columns:auto minmax(190px,1fr) minmax(0,1.5fr) auto;gap:16px;padding:9px 14px;border:0;border-left:4px solid var(--ef-gold);border-radius:0;box-shadow:none}
+  .ot-card+.ot-card{border-top:1px solid var(--ef-border)}
+  .ot-card:hover{background:var(--ef-bg-subtle)}
+  .ot-hrs{height:48px;border-radius:13px}
+  .ot-tags{margin-top:0}.ot-why{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ot-go{padding:8px 14px;font-size:.86rem}
+  .ot-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:22px}
+  .ot-top{display:contents}.ot-add{order:3}.ot-k{order:2}.ot-k a,.ot-k div{padding:9px 13px}
+  .ot-row{grid-template-columns:36px minmax(180px,1fr) minmax(150px,1fr) 80px 130px 100px;padding:8px 14px}
+  .ot-row .ot-sub{display:none}.ot-row .ot-org{display:block;font-size:.8rem;color:var(--ef-muted)}
+}
+.ot-org{display:none}
+@container ot (min-width:820px){.ot-org{display:block}}
 </style>
 @endpush
 
@@ -79,6 +101,7 @@
     </nav>
 
     @if($tab === 'waiting')
+        @if($shown->isNotEmpty())<div class="ot-cards">@endif
         @forelse($shown as $o)
             @php $age = (int) $o->created_at->diffInDays(now()); @endphp
             <article class="ot-card">
@@ -86,18 +109,21 @@
                 <div class="ot-mid">
                     <b>{{ $o->user->name ?? 'Unknown' }}</b>
                     <small>{{ $o->ot_date->format('l, d M Y') }} · {{ ucfirst($o->category ?? 'weekday') }}</small>
+                </div>
+                <div class="ot-mid ot-mid2">
                     <div class="ot-tags">
                         <span class="ot-tag">{{ $origin($o) }}</span>
                         @if((float) $o->hours >= 8)<span class="ot-tag --big">Long shift</span>@endif
                         <span class="ot-tag {{ $age >= 3 ? '--late' : '' }}">{{ $age ? 'waiting '.$age.'d' : 'asked today' }}</span>
                     </div>
-                    @if($o->reason)<p class="ot-why">“{{ Str::limit($o->reason, 140) }}”</p>@endif
+                    @if($o->reason)<p class="ot-why" title="{{ $o->reason }}">“{{ Str::limit($o->reason, 140) }}”</p>@endif
                 </div>
                 <a href="{{ route('admin.overtime.show', $o) }}" class="ot-go">Review &amp; set rate <i class="bi bi-arrow-right"></i></a>
             </article>
         @empty
             <div class="ot-empty"><i class="bi bi-check2-circle"></i>All caught up — no overtime waiting.</div>
         @endforelse
+        @if($shown->isNotEmpty())</div>@endif
         @php $recent = $records->where('request_status', '!=', 'pending')->sortByDesc(fn ($o) => $o->reviewed_at ?? $o->updated_at)->take(8)->values(); @endphp
         @if($recent->isNotEmpty())
             <p style="margin:6px 0 -4px;font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ef-muted)">Recently decided · <a href="{{ route('admin.overtime.index', ['tab' => 'all']) }}" style="color:inherit">see all</a></p>
@@ -110,7 +136,8 @@
                 @php $st = $o->request_status === 'approved' && $o->paid_at ? 'paid' : $o->request_status; @endphp
                 <a href="{{ route('admin.overtime.show', $o) }}" class="ot-row">
                     <span class="ot-av">{{ $initials($o->user->name ?? '?') }}</span>
-                    <span><b>{{ $o->user->name ?? 'Unknown' }}</b><small>{{ $o->ot_date->format('D d M Y') }} · {{ $origin($o) }}</small></span>
+                    <span><b>{{ $o->user->name ?? 'Unknown' }}</b><small>{{ $o->ot_date->format('D d M Y') }}<span class="ot-sub"> · {{ $origin($o) }}</span></small></span>
+                    <span class="ot-org">{{ $origin($o) }}</span>
                     <span class="ot-r --h">{{ $h($o->hours) }} h</span>
                     <span class="ot-r">{{ $amt($o) > 0 ? '₹'.number_format($amt($o), 2) : '—' }}</span>
                     <span class="ot-chip --{{ $st }}">{{ $st === 'paid' ? 'Paid' : ucfirst($st) }}</span>

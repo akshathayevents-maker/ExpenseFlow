@@ -18,7 +18,7 @@
 <style>
 /* Admin dashboard — same language as Purchases / Meal plans / Event requests:
    header, coloured attention strip, panels with a 3px top accent, rail. */
-.ad{display:flex;flex-direction:column;gap:14px;max-width:1600px}
+.ad{display:flex;flex-direction:column;gap:14px;container:ad / inline-size}
 .ad a:focus-visible{outline:2px solid var(--ef-emerald);outline-offset:2px}
 .ad-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;padding-bottom:12px;border-bottom:1px solid var(--ef-border)}
 .ad-title{flex:1 1 280px;min-width:0}
@@ -60,10 +60,9 @@
 @media (max-width:1099.98px){.ad-hero-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:639.98px){.ad-hero{padding:16px}.ad-hero h1{font-size:1.3rem}.ad-hero-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ad-hero-kpis b{font-size:1.15rem}.ad-hero-acts{width:100%}.ad-hb{flex:1;justify-content:center}}
 .ad-hero-kpis a:last-child:nth-child(odd){grid-column:auto}
+@media (min-width:640px) and (max-width:1099.98px){.ad-hero-kpis a:last-child:nth-child(3n+2){grid-column:span 2}}
 @media (max-width:639.98px){.ad-hero-kpis a:last-child:nth-child(odd){grid-column:1/-1}}
 @media (max-width:1099.98px){.ad-q .ad-qi:last-child:nth-child(3n+1){grid-column:1/-1}}
-.ad-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-@media (max-width:899.98px){.ad-two{grid-template-columns:1fr}}
 .ad-panel{box-shadow:var(--ef-shadow)}
 /* attention strip */
 .ad-q{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-border);overflow:hidden;box-shadow:0 1px 2px rgba(19,17,16,.04)}
@@ -88,14 +87,26 @@
 .ad-qi[data-k=wallets]{--acc:var(--ef-danger);--tint:color-mix(in srgb,var(--ef-danger) 5%,transparent)}
 /* all six stay visible (no swipe) — 3 × 2 on tablets and phones */
 @media (max-width:1299.98px){.ad-q{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1100px) and (max-width:1299.98px){.ad-q .ad-qi:last-child:nth-child(4n+3){grid-column:span 2}}
 @media (max-width:1099.98px){.ad-q{grid-template-columns:repeat(3,minmax(0,1fr))}.ad-qi{padding:8px 10px}.ad-qi strong{font-size:1.15rem}}
 @media (max-width:399.98px){.ad-qi span{display:none}.ad-qi small{font-size:.68rem}}
 
 /* layout */
-.ad-body{display:grid;gap:14px}
-@media (min-width:1300px){.ad-body{grid-template-columns:minmax(0,1fr) 340px;align-items:start}}
-.ad-main,.ad-rail{display:flex;flex-direction:column;gap:14px;min-width:0}
-@media (min-width:700px) and (max-width:1299.98px){.ad-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.ad-body{display:flex;flex-direction:column;gap:14px}
+.ad-col{display:contents}   /* phone: one list, most urgent first (order on the panels) */
+.ad-col>*{order:var(--o)}
+/* tablet: two columns, the last group side by side below */
+@container ad (min-width:600px){
+  .ad-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ad-col{display:flex;flex-direction:column;gap:14px;min-width:0}.ad-col>*{order:0}
+  .ad-col>:last-child{flex:1}
+  .ad-col.--c{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* laptop and up: three equal columns over the full width, ending on one line */
+@container ad (min-width:900px){
+  .ad-body{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ad-col.--c{grid-column:auto;display:flex}
+}
 .ad-panel{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);box-shadow:0 1px 2px rgba(19,17,16,.04);min-width:0;overflow:hidden;border-top:3px solid var(--acc,var(--ef-gold))}
 .ad-ph{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--ef-border);background:var(--tint)}
 .ad-ph h2{margin:0;font-size:.95rem;font-weight:800;color:var(--ef-ink);display:flex;align-items:center;gap:8px;min-width:0}
@@ -192,9 +203,8 @@ a.ad-kv:hover b{text-decoration:underline}
     </nav>
 
     <div class="ad-body">
-        <div class="ad-main">
-            {{-- Today's events --}}
-            <section class="ad-panel" style="--acc:#1f6f6a;--tint:rgba(31,111,106,.05)">
+        <div class="ad-col --a">   {{-- events, week ahead, store --}}
+            <section class="ad-panel" style="--o:0;--acc:#1f6f6a;--tint:rgba(31,111,106,.05)">
                 <div class="ad-ph">
                     <h2><i class="bi bi-calendar-event"></i> Today's events @if($ops['guests_today'])<em>{{ number_format($ops['guests_today']) }} guests</em>@endif</h2>
                     <a href="{{ route('hall.bookings.kitchen') }}">Kitchen schedule →</a>
@@ -220,44 +230,59 @@ a.ad-kv:hover b{text-decoration:underline}
                 </div>
             </section>
 
-            <div class="ad-two">
-                {{-- Week ahead --}}
-                <section class="ad-panel" style="--acc:var(--ef-info);--tint:color-mix(in srgb,var(--ef-info) 5%,transparent)">
-                    <div class="ad-ph"><h2><i class="bi bi-calendar-week"></i> Next 7 days</h2><a href="{{ route('hall.bookings.index') }}">All bookings →</a></div>
-                    <div>
-                        @forelse($upcoming as $u)
-                            <a class="ad-row" href="{{ route('hall.bookings.show', $u) }}">
-                                <span class="ad-time">{{ $u->booking_date->format('d') }}<small>{{ $u->booking_date->format('D') }}</small></span>
-                                <span style="min-width:0"><span class="ad-t">{{ $u->customer_name }}</span><span class="ad-s">{{ $eventTypes[$u->event_type] ?? ucfirst(str_replace('_', ' ', (string) $u->event_type)) }} · {{ $time($u->start_time) }}</span></span>
-                                <span class="ad-r"><b>{{ number_format($u->number_of_people) }}</b><small>guests</small></span>
-                            </a>
-                        @empty
-                            <div class="ad-empty"><i class="bi bi-calendar2"></i>Nothing booked this week.</div>
-                        @endforelse
-                    </div>
-                </section>
-                {{-- Unpaid --}}
-                <section class="ad-panel" style="--acc:var(--ef-danger);--tint:color-mix(in srgb,var(--ef-danger) 4%,transparent)">
-                    <div class="ad-ph"><h2><i class="bi bi-cash-coin"></i> Unpaid bookings</h2><a href="{{ route('admin.analytics.index') }}">Insights →</a></div>
-                    <div>
-                        @forelse($position['top_due'] as $r)
-                            @php $done = $r['b']->booking_date->isPast(); @endphp
-                            <a class="ad-row" data-tone="{{ $done ? 'bad' : '' }}" href="{{ route('hall.bookings.show', $r['b']) }}">
-                                <span class="ad-av">{{ mb_strtoupper(mb_substr($r['b']->customer_name, 0, 1)) }}</span>
-                                <span style="min-width:0"><span class="ad-t">{{ $r['b']->customer_name }}</span><span class="ad-s">{{ $r['b']->booking_date->format('d M') }}{{ $done ? ' · event done' : ' · upcoming' }}</span></span>
-                                <span class="ad-r"><b style="color:{{ $done ? 'var(--ef-danger)' : 'var(--ef-ink)' }}">₹{{ number_format($r['due'], 0) }}</b><small>due</small></span>
-                            </a>
-                        @empty
-                            <div class="ad-empty"><i class="bi bi-check2-circle" style="color:var(--ef-emerald)"></i>Every booking is fully paid.</div>
-                        @endforelse
-                    </div>
-                </section>
-            </div>
-        </div>
+            <section class="ad-panel" style="--o:1;--acc:var(--ef-info);--tint:color-mix(in srgb,var(--ef-info) 5%,transparent)">
+                <div class="ad-ph"><h2><i class="bi bi-calendar-week"></i> Next 7 days</h2><a href="{{ route('hall.bookings.index') }}">All bookings →</a></div>
+                <div>
+                    @forelse($upcoming as $u)
+                        <a class="ad-row" href="{{ route('hall.bookings.show', $u) }}">
+                            <span class="ad-time">{{ $u->booking_date->format('d') }}<small>{{ $u->booking_date->format('D') }}</small></span>
+                            <span style="min-width:0"><span class="ad-t">{{ $u->customer_name }}</span><span class="ad-s">{{ $eventTypes[$u->event_type] ?? ucfirst(str_replace('_', ' ', (string) $u->event_type)) }} · {{ $time($u->start_time) }}</span></span>
+                            <span class="ad-r"><b>{{ number_format($u->number_of_people) }}</b><small>guests</small></span>
+                        </a>
+                    @empty
+                        <div class="ad-empty"><i class="bi bi-calendar2"></i>Nothing booked this week.</div>
+                    @endforelse
+                </div>
+            </section>
 
-        <aside class="ad-rail">
-            {{-- Team today --}}
-            <section class="ad-panel" style="--acc:var(--ef-emerald);--tint:rgba(30,122,60,.05)">
+            <section class="ad-panel" style="--o:5;--acc:#2c5784;--tint:rgba(59,110,165,.05)">
+                <div class="ad-ph"><h2><i class="bi bi-box-seam"></i> Store &amp; kitchen</h2><a href="{{ route('inventory.home') }}">Store →</a></div>
+                <div class="ad-pb">
+                    <a class="ad-kv" href="{{ route('inventory.material-requests.index', ['tab' => 'approve']) }}">Material requests to approve<b class="{{ $ops['mr_to_approve'] ? '--bad' : '--zero' }}">{{ $ops['mr_to_approve'] }}</b></a>
+                    <a class="ad-kv" href="{{ route('inventory.home') }}">Items at or below minimum<b class="{{ $ops['low_stock'] ? '--warn' : '--zero' }}">{{ $ops['low_stock'] }}</b></a>
+                    <a class="ad-kv" href="{{ route('admin.event-requests.index', ['status' => 'submitted']) }}">New event requests<b class="{{ $ops['event_requests'] ? '--warn' : '--zero' }}">{{ $ops['event_requests'] }}</b></a>
+                </div>
+            </section>
+        </div>
+        <div class="ad-col --b">   {{-- unpaid, quick actions --}}
+            <section class="ad-panel" style="--o:2;--acc:var(--ef-danger);--tint:color-mix(in srgb,var(--ef-danger) 4%,transparent)">
+                <div class="ad-ph"><h2><i class="bi bi-cash-coin"></i> Unpaid bookings</h2><a href="{{ route('admin.analytics.index') }}">Insights →</a></div>
+                <div>
+                    @forelse($position['top_due'] as $r)
+                        @php $done = $r['b']->booking_date->isPast(); @endphp
+                        <a class="ad-row" data-tone="{{ $done ? 'bad' : '' }}" href="{{ route('hall.bookings.show', $r['b']) }}">
+                            <span class="ad-av">{{ mb_strtoupper(mb_substr($r['b']->customer_name, 0, 1)) }}</span>
+                            <span style="min-width:0"><span class="ad-t">{{ $r['b']->customer_name }}</span><span class="ad-s">{{ $r['b']->booking_date->format('d M') }}{{ $done ? ' · event done' : ' · upcoming' }}</span></span>
+                            <span class="ad-r"><b style="color:{{ $done ? 'var(--ef-danger)' : 'var(--ef-ink)' }}">₹{{ number_format($r['due'], 0) }}</b><small>due</small></span>
+                        </a>
+                    @empty
+                        <div class="ad-empty"><i class="bi bi-check2-circle" style="color:var(--ef-emerald)"></i>Every booking is fully paid.</div>
+                    @endforelse
+                </div>
+            </section>
+
+            <section class="ad-panel" style="--o:6;--acc:var(--ef-ink);--tint:var(--ef-bg-subtle)">
+                <div class="ad-ph"><h2><i class="bi bi-lightning-charge"></i> Quick actions</h2></div>
+                <div class="ad-quick">
+                    <a href="{{ route('hall.bookings.create') }}"><i class="bi bi-calendar-plus"></i><span>New booking</span></a>
+                    <a href="{{ route('admin.employees.create') }}"><i class="bi bi-person-plus"></i><span>Add employee</span></a>
+                    <a href="{{ route('admin.vendors.create') }}"><i class="bi bi-shop"></i><span>Add vendor</span></a>
+                    <a href="{{ route('admin.categories.create') }}"><i class="bi bi-tag"></i><span>Add category</span></a>
+                </div>
+            </section>
+        </div>
+        <div class="ad-col --c">   {{-- team, money --}}
+            <section class="ad-panel" style="--o:3;--acc:var(--ef-emerald);--tint:rgba(30,122,60,.05)">
                 <div class="ad-ph"><h2><i class="bi bi-people"></i> Attendance Today</h2><a href="{{ route('admin.attendance.index') }}">Attendance →</a></div>
                 <div class="ad-pb">
                     <div class="ad-bar" role="img" aria-label="{{ $att['present'] }} present, {{ $att['absent'] }} absent, {{ $att['on_leave'] }} on leave, {{ $att['not_marked'] }} not marked">
@@ -277,8 +302,7 @@ a.ad-kv:hover b{text-decoration:underline}
                 </div>
             </section>
 
-            {{-- Money --}}
-            <section class="ad-panel" style="--acc:var(--ef-gold);--tint:color-mix(in srgb,var(--ef-gold) 6%,transparent)">
+            <section class="ad-panel" style="--o:4;--acc:var(--ef-gold);--tint:color-mix(in srgb,var(--ef-gold) 6%,transparent)">
                 <div class="ad-ph"><h2><i class="bi bi-currency-rupee"></i> Money</h2><a href="{{ route('admin.reports.index') }}">Reports →</a></div>
                 <div class="ad-pb">
                     <div class="ad-kv">Purchases this month<b>₹{{ number_format($month['purchases'], 0) }}</b></div>
@@ -288,28 +312,7 @@ a.ad-kv:hover b{text-decoration:underline}
                     <a class="ad-kv" href="{{ route('admin.expense-requests.index', ['status' => 'pending']) }}">Expense requests<b class="{{ $stats['pending_approvals'] ? '--warn' : '--zero' }}">{{ $stats['pending_approvals'] }} pending · ₹{{ number_format($stats['pending_reimb_amount'], 0) }} to reimburse</b></a>
                 </div>
             </section>
-
-            {{-- Store & kitchen --}}
-            <section class="ad-panel" style="--acc:#2c5784;--tint:rgba(59,110,165,.05)">
-                <div class="ad-ph"><h2><i class="bi bi-box-seam"></i> Store &amp; kitchen</h2><a href="{{ route('inventory.home') }}">Store →</a></div>
-                <div class="ad-pb">
-                    <a class="ad-kv" href="{{ route('inventory.material-requests.index', ['tab' => 'approve']) }}">Material requests to approve<b class="{{ $ops['mr_to_approve'] ? '--bad' : '--zero' }}">{{ $ops['mr_to_approve'] }}</b></a>
-                    <a class="ad-kv" href="{{ route('inventory.home') }}">Items at or below minimum<b class="{{ $ops['low_stock'] ? '--warn' : '--zero' }}">{{ $ops['low_stock'] }}</b></a>
-                    <a class="ad-kv" href="{{ route('admin.event-requests.index', ['status' => 'submitted']) }}">New event requests<b class="{{ $ops['event_requests'] ? '--warn' : '--zero' }}">{{ $ops['event_requests'] }}</b></a>
-                </div>
-            </section>
-
-            {{-- Quick actions --}}
-            <section class="ad-panel" style="--acc:var(--ef-ink);--tint:var(--ef-bg-subtle)">
-                <div class="ad-ph"><h2><i class="bi bi-lightning-charge"></i> Quick actions</h2></div>
-                <div class="ad-quick">
-                    <a href="{{ route('hall.bookings.create') }}"><i class="bi bi-calendar-plus"></i><span>New booking</span></a>
-                    <a href="{{ route('admin.employees.create') }}"><i class="bi bi-person-plus"></i><span>Add employee</span></a>
-                    <a href="{{ route('admin.vendors.create') }}"><i class="bi bi-shop"></i><span>Add vendor</span></a>
-                    <a href="{{ route('admin.categories.create') }}"><i class="bi bi-tag"></i><span>Add category</span></a>
-                </div>
-            </section>
-        </aside>
+        </div>
     </div>
 </div>
 </x-admin-layout>

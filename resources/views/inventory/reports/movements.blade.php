@@ -35,7 +35,7 @@
 @endphp
 @push('styles')
 <style>
-.mv{max-width:1500px}
+.mv{max-width:none}
 .mv-per{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .mv-per a{padding:6px 12px;border-radius:999px;border:1px solid var(--ef-border);background:var(--ef-surface);font-size:.8rem;font-weight:700;color:var(--ef-ink);text-decoration:none}
 .mv-per a.--on{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}

@@ -142,6 +142,7 @@ button.ic2-a{cursor:pointer;font:inherit;font-size:.78rem;font-weight:750}
             @if($alertCount > 0)<a href="{{ route('admin.inventory.alerts.index') }}" class="ic2-hb --alert"><i class="bi bi-bell-fill"></i> {{ $alertCount }} {{ Str::plural('alert', $alertCount) }}</a>@endif
             <button type="button" class="ic2-hb" data-bs-toggle="modal" data-bs-target="#uploadModal"><i class="bi bi-cloud-upload"></i> Upload bill</button>
             <a href="{{ route('admin.inventory.bills.index') }}" class="ic2-hb"><i class="bi bi-clock-history"></i> Bills</a>
+            <a href="{{ route('admin.inventory.opening.index') }}" class="ic2-hb"><i class="bi bi-clipboard-check"></i> Opening stock</a>
             <a href="{{ route('admin.inventory.items.duplicates') }}" class="ic2-hb"><i class="bi bi-files"></i> Duplicates</a>
             <a href="{{ route('admin.inventory.items.create') }}" class="ic2-hb --gold"><i class="bi bi-plus-lg"></i> Add item</a>
         </div>

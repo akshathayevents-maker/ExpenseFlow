@@ -1,777 +1,673 @@
 @php
-    $statusChip = match($eventRequest->status) {
-        'rejected' => 'text-bg-danger',
-        'scheduled' => 'text-bg-success',
-        'need_changes' => 'text-bg-warning',
-        'draft' => 'text-bg-secondary',
-        default => 'text-bg-info',
-    };
+    $er = $eventRequest;
     $publicUrl = $token ? route('event-request.public.show', $token->token) : null;
-    $canDecide = in_array($eventRequest->status, ['submitted', 'under_review', 'resubmitted']);
+    $canDecide = auth()->user()->can('decide', $er);
+    $withCustomer = in_array($er->status, \App\Models\EventRequest::editableStatuses(), true);
+    $confirmed = in_array($er->status, ['approved', 'scheduled'], true);
+    $tone = match ($er->status) {
+        'submitted' => 'new', 'under_review', 'resubmitted' => 'warn', 'need_changes' => 'orange',
+        'approved', 'scheduled' => 'ok', 'rejected' => 'bad', default => 'muted',
+    };
+    $ist = fn ($d, $f = 'd M, h:i A') => $d?->copy()->timezone('Asia/Kolkata')->format($f);
 
-    $categoryIcons = ['welcome drinks' => '🥂', 'soup' => '🍲', 'starter' => '🍢', 'main course' => '🍛', 'rice' => '🍚', 'indian bread' => '🫓', 'gravy' => '🍛', 'dessert' => '🍮', 'ice cream' => '🍨', 'beverage' => '🥤'];
+    // event date in plain words
+    $today = now('Asia/Kolkata')->startOfDay();
+    $days = $er->event_date ? (int) round($today->diffInDays(\Illuminate\Support\Carbon::parse($er->event_date->toDateString(), 'Asia/Kolkata'), false)) : null;
+    $when = match (true) {
+        $days === null => 'Not set yet',
+        $days === 0 => 'Today',
+        $days === 1 => 'Tomorrow',
+        $days > 1 => "In {$days} days",
+        default => abs($days).' '.Str::plural('day', abs($days)).' ago',
+    };
+    $isPast = $days !== null && $days < 0;
 
-    $menuData = $categories->map(function ($category) use ($categoryIcons) {
-        return [
-            'id'    => $category->id,
-            'name'  => $category->name,
-            'icon'  => $categoryIcons[strtolower($category->name)] ?? '🍽',
-            'items' => $category->activeItems->map(fn ($item) => [
-                'id'                  => $item->id,
-                'name'                => $item->name,
-                'description'         => $item->description,
-                'is_veg'              => (bool) $item->is_veg,
-                'price'               => (float) $item->price_per_person,
-                'is_popular'          => (bool) $item->is_popular,
-                'is_chef_recommended' => (bool) $item->is_chef_recommended,
-            ])->values(),
-        ];
-    })->values();
+    // WhatsApp straight to the customer when we have a 10-digit mobile
+    $mobile = preg_replace('/\D/', '', (string) $er->client_mobile);
+    $waHref = $publicUrl ? 'https://wa.me/'.(strlen($mobile) === 10 ? '91'.$mobile : '').'?text='
+        .rawurlencode('Hi'.($er->client_name ? ' '.$er->client_name : '').", here's your event request link: ".$publicUrl) : null;
 
+    // progress: created → customer fills it → your review → confirmed
+    $at = match (true) { $withCustomer => 1, $confirmed => 4, default => 2 };
+    $steps = [
+        ['Created', $ist($er->created_at)],
+        ['Customer fills menu', $er->submitted_at ? 'Sent '.$ist($er->submitted_at) : 'Waiting for customer'],
+        [$er->status === 'rejected' ? 'Rejected' : 'Your review', $er->status === 'rejected' ? $ist($er->rejected_at) : ($canDecide ? 'Waiting for you' : null)],
+        ['On the calendar', $confirmed ? $ist($er->approved_at) : null],
+    ];
+
+    [$nextIcon, $nextTitle, $nextText] = match (true) {
+        $er->status === 'draft' && ! $publicUrl => ['bi-link-45deg', 'The customer link is off', 'Create a new link, then send it to the customer.'],
+        $er->status === 'draft' => ['bi-send', 'Send the link to the customer', 'They choose the dishes, fill in the event details and submit. It then comes back here for your review.'],
+        $er->status === 'need_changes' => ['bi-pencil-square', 'Waiting for the customer to make changes', $publicUrl ? 'They can edit and send it again using the same link.' : 'The customer link is off. Create a new link so they can edit.'],
+        $canDecide => ['bi-clipboard-check', 'Check the menu and price, then decide', ($er->submitted_at ? 'Customer sent this '.$er->submitted_at->diffForHumans().'. ' : '').'Approving adds it to the booking calendar.'],
+        $confirmed => ['bi-calendar-check', 'Confirmed and on the calendar', 'It is now a hall booking. If the date, guests or price change, update the booking too — saving here does not change it.'],
+        $er->status === 'rejected' => ['bi-x-circle', 'This request was rejected', 'No booking was made.'],
+        default => ['bi-info-circle', $er->statusLabel(), ''],
+    };
+
+    $menuData = $categories->map(fn ($category) => [
+        'id' => $category->id,
+        'name' => $category->name,
+        'items' => $category->activeItems->map(fn ($item) => [
+            'id' => $item->id,
+            'name' => $item->name,
+            'is_veg' => (bool) $item->is_veg,
+            'price' => (float) $item->price_per_person,
+            'is_popular' => (bool) $item->is_popular,
+        ])->values(),
+    ])->values();
     $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 @endphp
-<x-admin-layout title="Event Request · {{ $eventRequest->referenceNumber() }}">
+<x-admin-layout title="Event Request · {{ $er->referenceNumber() }}">
+@push('styles')
 <style>
-    /* ── Page shell: constrain very wide desktops, tighten section rhythm ── */
-    .erq-wrap { max-width: 1400px; margin: 0 auto; }
-    .erq-wrap .ef-card-body { padding: 14px 16px; }
-    @media (min-width: 768px) { .erq-wrap .ef-card-body { padding: 16px 20px; } }
+/* Event request detail — same language as the Event requests list: dark hero, progress, next step, menu + details, side rail. */
+.erq{display:flex;flex-direction:column;gap:14px;width:100%}
+.erq[data-tone=new]{--tone:#3b6ea5}
+.erq[data-tone=warn]{--tone:#d89a3d}.erq[data-tone=orange]{--tone:#d66e28}.erq[data-tone=ok]{--tone:var(--ef-emerald)}
+.erq[data-tone=bad]{--tone:var(--ef-danger)}.erq[data-tone=muted]{--tone:#8d8a80}
+.erq-back{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:.82rem;font-weight:700;color:var(--ef-muted);text-decoration:none;align-self:flex-start}
+.erq-back:hover{color:var(--ef-ink)}
 
-    /* Sticky sidebar is a desktop-only affordance. Below lg, Bootstrap's
-       col-lg-4/col-lg-8 stack into full-width blocks — if this stayed
-       `position: sticky` at every width, it would detach and float on top
-       of the main column's own content (including the Approve/Reject
-       buttons there), making taps land on the wrong element. */
-    .erq-sidebar-sticky { position: static; }
-    @media (min-width: 992px) {
-        .erq-sidebar-sticky { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
-    }
+/* hero */
+.erq-hero{border-radius:22px;color:#fff;background:linear-gradient(135deg,var(--ef-ink),color-mix(in srgb,var(--ef-gold) 26%,var(--ef-ink)));overflow:hidden}
+.erq-hero-t{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 24px;padding:20px 22px 16px}
+.erq-who{flex:1 1 300px;min-width:0}
+.erq-ref{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:.74rem;font-weight:800;letter-spacing:.06em;color:var(--ef-gold-hi)}
+.erq-st{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;letter-spacing:0}
+.erq-st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tone)}
+.erq-who h1{margin:6px 0 4px;font-size:1.6rem;font-weight:850;letter-spacing:-.02em;color:#fff;overflow-wrap:anywhere}
+.erq-contact{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.86rem}
+.erq-contact a,.erq-contact span{display:inline-flex;align-items:center;gap:6px;min-height:28px;color:rgba(255,255,255,.82);text-decoration:none;overflow-wrap:anywhere}
+.erq-contact a:hover{color:#fff;text-decoration:underline}
+.erq-contact .bi{color:var(--ef-gold-hi)}
+.erq-money{text-align:right}
+.erq-money small{display:block;font-size:.74rem;color:rgba(255,255,255,.68)}
+.erq-money strong{display:block;font-size:2.1rem;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums}
+.erq-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.13);background:rgba(0,0,0,.14)}
+.erq-facts>div{padding:12px 22px;min-width:0;border-left:1px solid rgba(255,255,255,.1)}
+.erq-facts>div:first-child{border-left:0}
+.erq-facts small{display:flex;align-items:center;gap:6px;font-size:.72rem;color:rgba(255,255,255,.65)}
+.erq-facts strong{display:block;font-size:1.02rem;font-weight:800}
+.erq-facts span{font-size:.76rem;color:rgba(255,255,255,.68)}
+.erq-facts .--none{color:rgba(255,255,255,.55);font-weight:600}
+@media (max-width:767.98px){
+  .erq-hero{border-radius:18px}.erq-hero-t{padding:16px}.erq-who h1{font-size:1.3rem}.erq-money{text-align:left}.erq-money strong{font-size:1.7rem}
+  .erq-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.erq-facts>div{padding:10px 16px}.erq-facts>div:nth-child(odd){border-left:0}.erq-facts>div:nth-child(n+3){border-top:1px solid rgba(255,255,255,.1)}
+}
 
-    /* ── Compact header ── */
-    .erq-back { font-size: .82rem; }
-    .erq-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .erq-header-row h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
-    .erq-ref { font-size: .78rem; color: #8a8370; }
+/* cards + buttons */
+.erq-card{border:1px solid var(--ef-border);border-top:3px solid var(--acc,var(--ef-gold));border-radius:14px;background:var(--ef-surface);box-shadow:0 1px 2px rgba(19,17,16,.04);min-width:0;scroll-margin-top:80px}
+.erq-card-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--ef-border)}
+.erq-card-h h2{display:flex;align-items:center;gap:8px;margin:0;font-size:1rem;font-weight:800;color:var(--ef-ink)}
+.erq-card-h h2 .bi{color:var(--acc,var(--ef-gold))}
+.erq-card-h .--r{margin-left:auto}
+.erq-card-b{padding:14px 16px}
+.erq-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 15px;border-radius:10px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink);font-weight:700;font-size:.86rem;text-decoration:none;white-space:nowrap;cursor:pointer}
+.erq-btn:hover{border-color:var(--ef-gold);color:var(--ef-ink)}
+.erq-btn.--dark{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
+.erq-btn.--ok{background:var(--ef-emerald);border-color:var(--ef-emerald);color:#fff}
+.erq-btn.--wa{background:#1b7f4b;border-color:#1b7f4b;color:#fff}
+.erq-btn.--dark:hover,.erq-btn.--ok:hover,.erq-btn.--wa:hover{color:#fff;filter:brightness(1.1)}
+.erq-btn.--bad{color:var(--ef-danger)}
+.erq-btn.--bad:hover{border-color:var(--ef-danger);color:var(--ef-danger)}
+.erq-btn.--sm{min-height:38px;padding:5px 12px;font-size:.8rem}
+.erq-btn:focus-visible,.erq-f:focus-visible,.erq-row:focus-visible{outline:2px solid var(--ef-emerald);outline-offset:1px}
 
-    /* ── Compact section-progress nav (anchors into the page, not a wizard) ── */
-    .erq-progress { display: flex; gap: 6px; overflow-x: auto; -ms-overflow-style: none; scrollbar-width: none; padding-bottom: 2px; }
-    .erq-progress::-webkit-scrollbar { display: none; }
-    .erq-progress a {
-        flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
-        font-size: .74rem; font-weight: 650; color: #6B5D4C; text-decoration: none;
-        padding: 6px 12px; border-radius: 999px; border: 1px solid #e9e3d5; background: #fff;
-        min-height: 32px;
-    }
-    .erq-progress a:hover { border-color: #B8893E; color: #4a4536; }
-    .erq-progress a .dot { width: 6px; height: 6px; border-radius: 50%; background: #c8c4bb; flex-shrink: 0; }
+/* progress + next step */
+.erq-next{--acc:var(--tone);overflow:hidden}
+.erq-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:16px 16px 12px;list-style:none;border-bottom:1px solid var(--ef-border)}
+.erq-steps li{position:relative;text-align:center;font-size:.82rem;font-weight:750;color:var(--ef-muted);padding:0 4px}
+.erq-steps li::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--ef-border)}
+.erq-steps li:first-child::before{display:none}
+.erq-steps li.--done::before,.erq-steps li.--now::before{background:var(--ef-emerald)}
+.erq-steps i{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0 auto 6px;border-radius:50%;background:var(--ef-surface);border:2px solid var(--ef-border);font-style:normal;font-size:.8rem;font-weight:800}
+.erq-steps .--done i{background:var(--ef-emerald);border-color:var(--ef-emerald);color:#fff}
+.erq-steps .--now i{border-color:var(--tone);color:var(--ef-ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--tone) 20%,transparent)}
+.erq-steps .--now,.erq-steps .--done{color:var(--ef-ink)}
+.erq-steps small{display:block;font-size:.72rem;font-weight:500;color:var(--ef-muted)}
+.erq-do{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:14px 16px;background:color-mix(in srgb,var(--tone) 7%,transparent)}
+.erq-do-i{flex:0 0 auto;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;background:color-mix(in srgb,var(--tone) 16%,var(--ef-surface));color:color-mix(in srgb,var(--tone) 75%,#000)}
+.erq-do-b{flex:1 1 260px;min-width:0}
+.erq-do-b strong{display:block;font-size:1rem;font-weight:800;color:var(--ef-ink)}
+.erq-do-b p{margin:1px 0 0;font-size:.84rem;color:var(--ef-muted)}
+.erq-do-b blockquote{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--tone);border-radius:0 8px 8px 0;background:var(--ef-surface);font-size:.86rem;color:var(--ef-ink);overflow-wrap:anywhere}
+.erq-do-b .--warn{color:#9a6413;font-weight:700}
+.erq-do-a{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:575.98px){.erq-steps{padding:14px 6px 10px}.erq-steps li{font-size:.72rem}.erq-steps small{font-size:.66rem}.erq-do-a{width:100%}.erq-do-a>*{flex:1 1 auto}.erq-do-a form .erq-btn{width:100%}}
 
-    /* ── Level-1 section headings ── */
-    .erq-h { font-size: .82rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: #2A211A; margin-bottom: 2px; }
-    .erq-h-sub { font-size: .74rem; color: #9c8f79; margin-bottom: 12px; }
+/* layout */
+.erq-body{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.erq-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.erq-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media (min-width:1200px){
+  .erq-body{grid-template-columns:minmax(0,1fr) 340px}
+  .erq-side{position:sticky;top:76px;max-height:calc(100vh - 88px);overflow-y:auto;scrollbar-width:thin}
+}
+@media (min-width:1900px){.erq-body{grid-template-columns:minmax(0,1fr) 380px}}
 
-    /* ── Public link — compact, secondary ── */
-    .erq-link-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .erq-link-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: #9c8f79; font-weight: 700; margin-bottom: 4px; }
+/* menu */
+.erq-seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--ef-bg-subtle);border:1px solid var(--ef-border)}
+.erq-seg button{min-height:34px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--ef-muted);font-weight:700;font-size:.82rem;cursor:pointer}
+.erq-seg button.active{background:var(--ef-ink);color:#fff}
+.erq-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--ef-border)}
+.erq-tools input{flex:1 1 200px;min-width:0;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink);font-size:16px}
+.erq-fs{display:flex;gap:6px;flex-wrap:wrap}
+.erq-f{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink);font-weight:700;font-size:.78rem;cursor:pointer}
+.erq-f:hover{border-color:var(--ef-gold)}
+.erq-f.active{background:var(--ef-ink);border-color:var(--ef-ink);color:#fff}
+.erq-chg{display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 16px;font-size:.8rem;font-weight:700;background:rgba(59,110,165,.07);border-bottom:1px solid var(--ef-border);color:var(--ef-ink)}
+.erq-chg[hidden],.erq-tools[hidden]{display:none}
+.erq-chg .--a{color:#2c5784}.erq-chg .--d{color:var(--ef-danger)}
+.erq-cats{padding:14px 16px;columns:290px;column-gap:14px}
+.erq-cat{break-inside:avoid;margin-bottom:14px;border:1px solid var(--ef-border);border-radius:12px;overflow:hidden}
+.erq-cat-h{display:flex;align-items:center;width:100%;gap:8px;min-height:40px;padding:6px 12px;border:0;background:var(--ef-bg-subtle);color:var(--ef-ink);font-weight:800;font-size:.84rem;text-align:left;cursor:pointer}
+.erq-cat-h small{margin-left:auto;font-weight:700;font-size:.72rem;color:var(--ef-muted)}
+.erq-cat-h .bi{font-size:.7rem;color:var(--ef-muted);transition:transform .15s}
+.erq-cat.collapsed .erq-cat-h .bi{transform:rotate(-90deg)}
+.erq-cat.collapsed .erq-cat-b{display:none}
+.erq-row{display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 12px;border-top:1px solid var(--ef-border);cursor:pointer;font-size:.87rem;color:var(--ef-ink)}
+.erq-row:hover{background:var(--ef-bg-subtle)}
+.erq-row:focus-visible{outline-offset:-2px}
+.erq-tick{flex:0 0 auto;width:20px;height:20px;border-radius:6px;border:2px solid var(--ef-border-strong,#c8c4bb);display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:900;line-height:1;color:#fff}
+.erq-n{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.erq-n small{display:block;font-size:.7rem;font-weight:700}
+.erq-p{flex:0 0 auto;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ef-muted)}
+.erq-row.client .erq-tick{background:var(--ef-emerald);border-color:var(--ef-emerald)}
+.erq-row.client .erq-n,.erq-row.added .erq-n{font-weight:700}
+.erq-row.added{background:rgba(59,110,165,.07)}
+.erq-row.added .erq-tick{background:#2c5784;border-color:#2c5784}.erq-row.added small{color:#2c5784}
+.erq-row.removed{background:rgba(192,57,43,.05)}
+.erq-row.removed .erq-tick{border-color:var(--ef-danger);color:var(--ef-danger)}
+.erq-row.removed .erq-n span{text-decoration:line-through;color:var(--ef-muted)}.erq-row.removed small{color:var(--ef-danger)}
+.erq-veg{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1.5px solid #1b7f4b;border-radius:3px}
+.erq-veg::before{content:"";width:6px;height:6px;border-radius:50%;background:#1b7f4b}
+.erq-veg.--non{border-color:#a5342a}.erq-veg.--non::before{background:#a5342a}
+.erq-empty{column-span:all;text-align:center;padding:26px 12px;color:var(--ef-muted);font-size:.9rem}
+.erq-empty .bi{display:block;font-size:2rem;color:var(--ef-gold);margin-bottom:4px}
+.erq-empty strong{display:block;color:var(--ef-ink);font-size:1rem}
+.erq-empty .erq-btn{margin-top:12px}.erq-empty .erq-btn .bi{display:inline;font-size:1rem;margin:0;color:inherit}
 
-    /* ── Selected Menu ── */
-    .erq-menu-empty { text-align: center; padding: 20px 12px; color: #8a8370; }
-    .erq-menu-empty .glyph { font-size: 1.6rem; opacity: .5; margin-bottom: 6px; }
+/* details form */
+.erq-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+@media (min-width:768px){.erq-fields{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.erq-fields .--w2{grid-column:span 2}.erq-fields .--all{grid-column:1/-1}
+.erq-fields label{display:block;margin-bottom:4px;font-size:.76rem;font-weight:700;color:var(--ef-muted)}
+.erq-fields label em{color:var(--ef-danger);font-style:normal}
+.erq-fields input,.erq-fields select,.erq-fields textarea{width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--ef-border);border-radius:10px;background:var(--ef-surface);color:var(--ef-ink);font-size:16px}
+.erq-fields :is(input,select,textarea):focus{outline:none;border-color:var(--ef-gold);box-shadow:0 0 0 3px var(--ef-gold-soft)}
+.erq-fields .--err{border-color:var(--ef-danger)}
+.erq-fields .erq-e{font-size:.76rem;color:var(--ef-danger);margin-top:3px}
 
-    .erq-chip {
-        border: 1.5px solid #e2dccc; background: #fff; color: #4a4536;
-        font-size: .78rem; font-weight: 650; padding: 6px 13px; border-radius: 999px;
-        cursor: pointer; transition: background .12s, border-color .12s, color .12s;
-        white-space: nowrap; min-height: 32px; display: inline-flex; align-items: center;
-    }
-    .erq-chip:hover { border-color: #B8893E; }
-    .erq-chip.active { background: #3E2D23; border-color: #3E2D23; color: #fff; }
+/* save bar */
+.erq-save{position:sticky;bottom:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border:1px solid var(--ef-border);border-radius:14px 14px 0 0;background:var(--ef-surface);box-shadow:0 -6px 18px rgba(0,0,0,.06)}
+.erq-save div{min-width:0;margin-right:auto;font-size:.8rem;color:var(--ef-muted)}
+.erq-save div strong{display:block;font-size:1.1rem;font-weight:850;color:var(--ef-ink);font-variant-numeric:tabular-nums}
+.erq-dirty{font-size:.78rem;font-weight:800;color:#9a6413}
+.erq-dirty[hidden]{display:none}
 
-    .erq-cat-block { margin-bottom: 14px; }
-    .erq-cat-block:last-child { margin-bottom: 0; }
-    .erq-cat-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 2px; cursor: pointer; min-height: 36px; }
-    .erq-cat-head-name { font-weight: 700; font-size: .86rem; display: flex; align-items: center; gap: 6px; }
-    .erq-cat-head-progress { font-size: .72rem; font-weight: 650; color: #8a8370; }
-    .erq-cat-head-progress.has-selection { color: #8A6820; }
-    .erq-cat-chevron { transition: transform .18s ease; color: #9c8f79; }
-    .erq-cat-block.collapsed .erq-cat-chevron { transform: rotate(-90deg); }
-    .erq-cat-block.collapsed .erq-cat-body { display: none; }
-
-    .erq-row {
-        display: flex; align-items: center; gap: 10px;
-        padding: 8px 10px; border-radius: 10px; cursor: pointer;
-        min-height: 44px; transition: background .12s, border-color .12s, box-shadow .12s;
-        border: 1.5px solid transparent;
-    }
-    .erq-row + .erq-row { margin-top: 4px; }
-    .erq-row-glyph { width: 20px; text-align: center; flex-shrink: 0; font-size: .95rem; }
-    .erq-row-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
-    .erq-row-name { font-size: .86rem; min-width: 0; overflow-wrap: anywhere; }
-    .erq-row-price { font-size: .82rem; font-variant-numeric: tabular-nums; flex-shrink: 0; margin-left: auto; }
-    .erq-row-tag { font-size: .68rem; font-weight: 650; flex-shrink: 0; }
-
-    /* Client-selected (untouched by admin) — dominant gold treatment */
-    .erq-row.client {
-        border-color: #C89B3C; background: rgba(200,155,60,.08);
-        box-shadow: 0 1px 3px rgba(200,155,60,.15);
-    }
-    .erq-row.client .erq-row-glyph { color: #8A6820; }
-    .erq-row.client .erq-row-name { font-weight: 700; color: #2A211A; }
-
-    /* Admin added — blue */
-    .erq-row.added { border-color: #3b82f6; background: rgba(59,130,246,.08); }
-    .erq-row.added .erq-row-glyph { color: #2563eb; }
-    .erq-row.added .erq-row-name { font-weight: 700; }
-
-    /* Admin removed — red, still visible so the admin remembers what changed */
-    .erq-row.removed { background: rgba(220,53,69,.06); }
-    .erq-row.removed .erq-row-glyph { color: #dc3545; }
-    .erq-row.removed .erq-row-name { text-decoration: line-through; color: #8a8370; }
-
-    /* Unselected / available (Show All only) — faded, low priority */
-    .erq-row.unselected { opacity: .68; }
-    .erq-row.unselected:hover { opacity: 1; background: #faf8f3; }
-    .erq-row.unselected .erq-row-glyph { color: #c8c4bb; }
-
-    .erq-summary-item { display: flex; align-items: baseline; gap: 6px; font-size: .84rem; padding: 3px 0; }
-    .erq-summary-item .check { color: #2E7D32; font-weight: 700; }
-    .erq-summary-cat-title { font-size: .72rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: #6B5D4C; margin: 10px 0 2px; }
-    .erq-summary-cat-title:first-child { margin-top: 0; }
-
-    .erq-stat-line { display: flex; justify-content: space-between; align-items: baseline; font-size: .84rem; padding: 6px 0; border-top: 1px solid #eee; }
-    .erq-stat-line:first-of-type { border-top: none; }
-    .erq-stat-line.total { font-weight: 700; }
-    .erq-stat-line .k { color: #6B5D4C; }
-    .erq-changes-bar { display: flex; gap: 16px; flex-wrap: wrap; background: #f3f0e8; border-radius: 10px; padding: 10px 14px; }
-    .erq-changes-bar .stat { font-size: .78rem; font-weight: 650; }
-    .erq-changes-bar .stat.added { color: #2563eb; }
-    .erq-changes-bar .stat.removed { color: #dc3545; }
-
-    /* ── Event details fields — lighter than their section container ── */
-    .erq-field label { font-size: .74rem; font-weight: 650; color: #6B5D4C; margin-bottom: 5px; }
-    .erq-field .form-control, .erq-field .form-select, .erq-field textarea.form-control {
-        min-height: 44px; border-color: #e2dccc;
-    }
-    .erq-field textarea.form-control { min-height: unset; }
-    .erq-field .form-control:focus, .erq-field .form-select:focus {
-        border-color: #B8893E; box-shadow: 0 0 0 .2rem rgba(184,137,62,.15);
-    }
-
-    /* ── History (collapsible on mobile, always open on desktop) ── */
-    .erq-history-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: none; padding: 0; cursor: pointer; min-height: 32px; }
-    .erq-history-body { display: none; margin-top: 12px; }
-    .erq-history-body.expanded { display: block; }
-    .erq-history-chevron { transition: transform .18s ease; color: #9c8f79; }
-    .erq-history-toggle[aria-expanded="true"] .erq-history-chevron { transform: rotate(180deg); }
-    @media (min-width: 992px) {
-        .erq-history-toggle { display: none; }
-        .erq-history-body { display: block !important; margin-top: 0; }
-    }
-
-    /* ── Sticky mobile action bar ── */
-    .erq-mobile-bar {
-        position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030;
-        background: #fff; border-top: 1px solid #e9e3d5;
-        padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-        display: flex; align-items: center; justify-content: space-between; gap: 12px;
-        box-shadow: 0 -2px 10px rgba(42,33,26,.06);
-    }
-    .erq-mobile-bar .meta { min-width: 0; }
-    .erq-mobile-bar .meta .amount { font-size: 1rem; font-weight: 800; color: #2A211A; font-variant-numeric: tabular-nums; }
-    .erq-mobile-bar .meta .sub { font-size: .72rem; color: #8a8370; }
-    .erq-mobile-bar .btn { min-height: 44px; flex-shrink: 0; }
-    .erq-bar-spacer { display: none; }
-    @media (max-width: 991.98px) {
-        .erq-bar-spacer { display: block; height: 72px; }
-    }
+/* rail */
+.erq-kv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;font-size:.88rem;color:var(--ef-muted);border-top:1px solid var(--ef-border)}
+.erq-kv:first-child{border-top:0;padding-top:0}
+.erq-kv strong{color:var(--ef-ink);font-variant-numeric:tabular-nums}
+.erq-kv span.--v{display:inline-flex;align-items:center;gap:6px}
+.erq-tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding:12px 14px;border-radius:12px;background:var(--ef-ink);color:#fff;font-size:.86rem}
+.erq-tot strong{font-size:1.35rem;font-weight:850;font-variant-numeric:tabular-nums}
+.erq-was{margin:6px 2px 0;font-size:.78rem;color:#9a6413;font-weight:700}
+.erq-was[hidden]{display:none}
+.erq-dec{display:none}
+@media (min-width:1200px){.erq-dec{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.erq-dec .--ok{grid-column:1/-1}}
+.erq-link{width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--ef-border);border-radius:10px;background:var(--ef-bg-subtle);color:var(--ef-ink);font-family:ui-monospace,monospace;font-size:.78rem}
+.erq-la{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.erq-la form,.erq-la .erq-btn{width:100%}
+.erq-tl{list-style:none;margin:0;padding:0}
+.erq-tl li{position:relative;padding:0 0 14px 22px;font-size:.84rem}
+.erq-tl li:last-child{padding-bottom:0}
+.erq-tl li::before{content:"";position:absolute;left:2px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--ef-gold)}
+.erq-tl li:not(:last-child)::after{content:"";position:absolute;left:6px;top:18px;bottom:-2px;width:2px;background:var(--ef-border)}
+.erq-tl strong{display:block;color:var(--ef-ink)}
+.erq-tl small{color:var(--ef-muted)}
+.erq-tl p{margin:5px 0 0;padding:7px 10px;border-radius:8px;background:var(--ef-bg-subtle);color:var(--ef-ink);overflow-wrap:anywhere}
+.erq-msg{padding:10px 14px;border-radius:10px;font-size:.88rem;font-weight:650;background:rgba(15,123,95,.1);color:#0A5240}
+.erq-msg.--bad{background:rgba(192,57,43,.08);color:#9B2C2C}
 </style>
+@endpush
 
-<div class="container-fluid py-4">
-<div class="erq-wrap">
+<div class="erq" data-tone="{{ $tone }}">
+    <a href="{{ route('admin.event-requests.index') }}" class="erq-back"><i class="bi bi-arrow-left"></i> All event requests</a>
 
-    <a href="{{ route('admin.event-requests.index') }}" class="erq-back text-decoration-none text-muted mb-2 d-inline-block"><i class="bi bi-arrow-left"></i> Event Requests</a>
+    @if(session('status'))<div class="erq-msg" role="status"><i class="bi bi-check-circle"></i> {{ session('status') }}</div>@endif
+    @if($errors->any())<div class="erq-msg --bad" role="alert"><i class="bi bi-exclamation-circle"></i> Not saved. {{ $errors->first() }}</div>@endif
 
-    <div class="erq-header-row mb-2">
-        <div>
-            <h1 class="fw-bold mb-0">{{ $eventRequest->event_name ?: $eventRequest->client_name ?: 'Untitled request' }}</h1>
-            <div class="erq-ref">{{ $eventRequest->referenceNumber() }}</div>
+    <header class="erq-hero">
+        <div class="erq-hero-t">
+            <div class="erq-who">
+                <div class="erq-ref">{{ $er->referenceNumber() }} <span class="erq-st">{{ $er->statusLabel() }}</span></div>
+                <h1>{{ $er->event_name ?: $er->client_name ?: 'Untitled request' }}</h1>
+                <div class="erq-contact">
+                    @if($er->event_name && $er->client_name)<span><i class="bi bi-person"></i>{{ $er->client_name }}</span>@endif
+                    @if($er->client_mobile)<a href="tel:{{ $mobile }}"><i class="bi bi-telephone"></i>{{ $er->client_mobile }}</a>@endif
+                    @if($er->client_email)<a href="mailto:{{ $er->client_email }}"><i class="bi bi-envelope"></i>{{ $er->client_email }}</a>@endif
+                </div>
+            </div>
+            @if($er->estimated_total > 0)
+                <div class="erq-money"><small>Estimated total</small><strong>₹{{ number_format($er->estimated_total, 0) }}</strong><small>₹{{ number_format($er->per_person_cost, 0) }} per person</small></div>
+            @endif
         </div>
-        <span class="badge {{ $statusChip }} fs-6">{{ $eventRequest->statusLabel() }}</span>
-    </div>
+        <div class="erq-facts">
+            <div><small><i class="bi bi-calendar-event"></i> Event date</small>
+                <strong class="{{ $er->event_date ? '' : '--none' }}">{{ $er->event_date?->format('D, d M Y') ?? 'Not set yet' }}</strong>@if($er->event_date)<span>{{ $when }}</span>@endif</div>
+            <div><small><i class="bi bi-people"></i> Guests</small><strong class="{{ $er->guest_count ? '' : '--none' }}">{{ $er->guest_count ? number_format($er->guest_count) : 'Not set yet' }}</strong></div>
+            <div><small><i class="bi bi-clock"></i> Meal</small><strong class="{{ $er->meal_type ? '' : '--none' }}">{{ $er->mealTypeLabel() ?: 'Not set yet' }}</strong></div>
+            <div><small><i class="bi bi-egg-fried"></i> Menu</small><strong class="{{ $er->menu_type ? '' : '--none' }}">{{ $er->menu_type === 'both' ? 'Veg & non-veg' : ($er->menuTypeLabel() ?: 'Not set yet') }}</strong><span>{{ $er->items->count() }} {{ Str::plural('dish', $er->items->count()) }} chosen</span></div>
+        </div>
+    </header>
 
-    <div class="erq-progress mb-3">
-        <a href="#selectedMenuSection"><span class="dot"></span>Menu</a>
-        <a href="#eventDetailsSection"><span class="dot"></span>Details</a>
-        <a href="#menuReviewSection"><span class="dot"></span>Review</a>
-        @if($canDecide)
-            <a href="#decisionSection"><span class="dot"></span>Decision</a>
-        @endif
-    </div>
-
-    @if(session('status'))
-        <div class="alert alert-success">{{ session('status') }}</div>
-    @endif
-
-    {{-- Public link — compact, secondary --}}
-    <x-premium.card class="mb-3">
-        <div class="erq-link-row">
-            <div class="flex-grow-1" style="min-width:240px">
-                <div class="erq-link-label">Public request link</div>
-                @if($publicUrl)
-                    @php
-                        $waMessage = 'Hi'.($eventRequest->client_name ? ' '.$eventRequest->client_name : '').", here's your event request link: ".$publicUrl;
-                        $waHref = 'https://wa.me/?text='.rawurlencode($waMessage);
-                    @endphp
-                    <div class="input-group">
-                        <input type="text" class="form-control font-monospace small" readonly value="{{ $publicUrl }}" id="publicLinkInput">
-                        <button class="btn btn-outline-dark" type="button" onclick="navigator.clipboard.writeText(document.getElementById('publicLinkInput').value)">Copy</button>
-                        <a class="btn btn-outline-success" href="{{ $waHref }}" target="_blank" rel="noopener" aria-label="Share on WhatsApp"><i class="bi bi-whatsapp me-1"></i>WhatsApp</a>
-                    </div>
-                @else
-                    <div class="text-muted small">No active link.</div>
+    <section class="erq-card erq-next" aria-label="Progress and next step">
+        <ol class="erq-steps">
+            @foreach($steps as $n => [$label, $note])
+                <li class="{{ $n < $at ? '--done' : ($n === $at ? '--now' : '') }}" @if($n === $at) aria-current="step" @endif><i>{{ $n < $at ? '✓' : $n + 1 }}</i>{{ $label }}@if($note)<small>{{ $note }}</small>@endif</li>
+            @endforeach
+        </ol>
+        <div class="erq-do" id="decisionSection">
+            <span class="erq-do-i"><i class="bi {{ $nextIcon }}"></i></span>
+            <div class="erq-do-b">
+                <strong>{{ $nextTitle }}</strong>
+                @if($nextText)<p>{{ $nextText }}</p>@endif
+                @if($canDecide && $isPast)<p class="--warn"><i class="bi bi-exclamation-triangle"></i> The event date has already passed. Check it before approving.</p>@endif
+                @if($er->admin_comment && in_array($er->status, ['need_changes', 'rejected'], true))<blockquote>{{ $er->admin_comment }}</blockquote>@endif
+            </div>
+            <div class="erq-do-a">
+                @if($canDecide)
+                    <button type="button" class="erq-btn --ok" data-ask="approveForm" data-ask-title="Approve this request?" data-ask-text="It will be added to the booking calendar." data-ask-ok="Approve"><i class="bi bi-check-lg"></i> Approve</button>
+                    <button type="button" class="erq-btn" data-bs-toggle="modal" data-bs-target="#needChangesModal"><i class="bi bi-pencil-square"></i> Ask for changes</button>
+                    <button type="button" class="erq-btn --bad" data-bs-toggle="modal" data-bs-target="#rejectModal"><i class="bi bi-x-lg"></i> Reject</button>
+                @elseif($withCustomer && $publicUrl)
+                    <a class="erq-btn --wa" href="{{ $waHref }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Send on WhatsApp</a>
+                    <button type="button" class="erq-btn" data-copy="{{ $publicUrl }}"><i class="bi bi-copy"></i> <span>Copy link</span></button>
+                @elseif($withCustomer)
+                    <button type="submit" form="regenForm" class="erq-btn --dark"><i class="bi bi-link-45deg"></i> Create new link</button>
+                @elseif($er->hallBooking)
+                    <a class="erq-btn --dark" href="{{ route('hall.bookings.show', $er->hallBooking) }}"><i class="bi bi-calendar-check"></i> View booking</a>
                 @endif
             </div>
-            <div class="d-flex gap-2">
-                <form method="POST" action="{{ route('admin.event-requests.regenerate-link', $eventRequest) }}">
-                    @csrf
-                    <button class="btn btn-sm btn-outline-dark" onclick="return confirm('Regenerate link? The old link will stop working.')">Regenerate</button>
-                </form>
-                @if($token)
-                <form method="POST" action="{{ route('admin.event-requests.deactivate-link', $eventRequest) }}">
-                    @csrf
-                    <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Deactivate this link?')">Deactivate</button>
-                </form>
-                @endif
-            </div>
         </div>
-    </x-premium.card>
+    </section>
 
-    {{-- Menu data for the review UI — item cards/rows are rendered by JS so
-         switching Selected Only / Show All / filters never round-trips. --}}
+    {{-- The menu is drawn in the browser so switching views and filters never reloads the page. --}}
     <script type="application/json" id="erqMenuData">{!! json_encode($menuData, $jsonFlags) !!}</script>
     <script type="application/json" id="erqSelectedIds">{!! json_encode(array_values($selectedItemIds), $jsonFlags) !!}</script>
     <script type="application/json" id="erqBaselineIds">{!! json_encode(array_values($clientBaselineItemIds), $jsonFlags) !!}</script>
 
-    <div class="row g-3">
-        <div class="col-lg-8">
+    <div class="erq-body">
+        <form class="erq-main" method="POST" action="{{ route('admin.event-requests.update', $er) }}" id="adminEditForm">
+            @csrf
+            @method('PUT')
+            <div id="selectedInputsContainer" hidden></div>
 
-            {{-- Selected menu summary — the first thing the admin should see --}}
-            <x-premium.card class="mb-3" id="selectedMenuSection">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <div>
-                        <div class="erq-h mb-0">Selected Menu</div>
+            <section class="erq-card" id="menuReviewSection">
+                <div class="erq-card-h">
+                    <h2><i class="bi bi-journal-text"></i> Menu</h2>
+                    <div class="erq-seg --r" role="group" aria-label="Show" id="viewModeToggle">
+                        <button type="button" class="active" data-mode="selected" aria-pressed="true">Chosen (<span id="chosenCount">0</span>)</button>
+                        <button type="button" data-mode="all" aria-pressed="false">Full menu</button>
                     </div>
-                    <span class="badge text-bg-dark" id="summaryCountBadge">0 Items Selected</span>
                 </div>
-                <div id="summaryList"></div>
-                <button type="button" class="btn btn-sm btn-outline-dark mt-3" id="editSelectionBtn">
-                    <i class="bi bi-pencil-square me-1"></i>Edit Selection
-                </button>
-            </x-premium.card>
-
-            <form method="POST" action="{{ route('admin.event-requests.update', $eventRequest) }}" id="adminEditForm">
-                @csrf
-                @method('PUT')
-                <div id="selectedInputsContainer"></div>
-
-                <x-premium.card class="mb-3" id="eventDetailsSection">
-                    <div class="erq-h">Event Details</div>
-                    <div class="erq-h-sub">Client, schedule and menu preferences for this request</div>
-                    <div class="row g-3">
-                        <div class="col-md-6 erq-field">
-                            <label class="form-label">Client Name</label>
-                            <input class="form-control" name="client_name" value="{{ old('client_name', $eventRequest->client_name) }}" required>
-                        </div>
-                        <div class="col-md-6 erq-field">
-                            <label class="form-label">Mobile Number</label>
-                            <input class="form-control" name="client_mobile" value="{{ old('client_mobile', $eventRequest->client_mobile) }}" required>
-                        </div>
-                        <div class="col-md-6 erq-field">
-                            <label class="form-label">Email</label>
-                            <input type="email" class="form-control" name="client_email" value="{{ old('client_email', $eventRequest->client_email) }}">
-                        </div>
-                        <div class="col-md-6 erq-field">
-                            <label class="form-label">Event Name</label>
-                            <input class="form-control" name="event_name" value="{{ old('event_name', $eventRequest->event_name) }}">
-                        </div>
-                        <div class="col-md-4 erq-field">
-                            <label class="form-label">Event Date</label>
-                            <input type="date" class="form-control" name="event_date" value="{{ old('event_date', $eventRequest->event_date?->toDateString()) }}" required>
-                        </div>
-                        <div class="col-md-4 erq-field">
-                            <label class="form-label">Guest Count</label>
-                            <input type="number" min="1" class="form-control" name="guest_count" id="guestCountInput" value="{{ old('guest_count', $eventRequest->guest_count) }}" required>
-                        </div>
-                        <div class="col-md-4 erq-field">
-                            <label class="form-label">Meal Type</label>
-                            <select class="form-select" name="meal_type" required>
-                                @foreach(\App\Models\EventRequest::mealTypes() as $value => $label)
-                                    <option value="{{ $value }}" @selected(old('meal_type', $eventRequest->meal_type) === $value)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-md-4 erq-field">
-                            <label class="form-label">Menu Type</label>
-                            <select class="form-select" name="menu_type" required>
-                                @foreach(\App\Models\EventRequest::menuTypes() as $value => $label)
-                                    <option value="{{ $value }}" @selected(old('menu_type', $eventRequest->menu_type) === $value)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-12 erq-field">
-                            <label class="form-label">Special Instructions</label>
-                            <textarea class="form-control" name="special_instructions" rows="3">{{ old('special_instructions', $eventRequest->special_instructions) }}</textarea>
-                        </div>
+                <div class="erq-tools" id="menuTools">
+                    <input type="search" id="dishSearch" placeholder="Search dish" aria-label="Search dish" autocomplete="off">
+                    <div class="erq-fs" id="quickFilters" role="group" aria-label="Filter dishes">
+                        <button type="button" class="erq-f active" data-qf="">All</button>
+                        <button type="button" class="erq-f" data-qf="veg">Veg</button>
+                        <button type="button" class="erq-f" data-qf="non_veg">Non-veg</button>
+                        <button type="button" class="erq-f" data-qf="popular">Popular</button>
+                        <button type="button" class="erq-f" data-qf="added">Added by us</button>
+                        <button type="button" class="erq-f" data-qf="removed">Removed</button>
                     </div>
-                </x-premium.card>
-
-                <x-premium.card class="mb-3" id="menuReviewSection">
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
-                        <div class="erq-h mb-0">Menu Review</div>
-                        <div class="btn-group btn-group-sm" role="group" id="viewModeToggle">
-                            <button type="button" class="btn btn-outline-dark active" data-mode="selected">Selected Only</button>
-                            <button type="button" class="btn btn-outline-dark" data-mode="all">Show All</button>
-                        </div>
-                    </div>
-                    <div class="erq-h-sub">Toggle items on or off — client's original picks stay marked</div>
-
-                    <div class="d-flex flex-wrap gap-2 mb-3" id="quickFilters">
-                        <button type="button" class="erq-chip active" data-qf="">All shown</button>
-                        <button type="button" class="erq-chip" data-qf="added">Added by Admin</button>
-                        <button type="button" class="erq-chip" data-qf="removed">Removed</button>
-                        <button type="button" class="erq-chip" data-qf="veg">Veg</button>
-                        <button type="button" class="erq-chip" data-qf="non_veg">Non-Veg</button>
-                        <button type="button" class="erq-chip" data-qf="popular">Popular</button>
-                    </div>
-
-                    <div class="erq-changes-bar mb-3 d-none" id="changesMadeBar">
-                        <span class="stat">Changes Made</span>
-                        <span class="stat added"><i class="bi bi-plus-circle-fill me-1"></i><span id="changesAdded">0</span> Added</span>
-                        <span class="stat removed"><i class="bi bi-dash-circle-fill me-1"></i><span id="changesRemoved">0</span> Removed</span>
-                    </div>
-
-                    <div id="menuCategoriesList"></div>
-
-                    <div class="d-flex justify-content-between align-items-center mt-3 p-3 bg-light rounded-3">
-                        <span class="small fw-bold text-muted">Per person: <span id="adminPerPerson">₹{{ number_format($eventRequest->per_person_cost,0) }}</span> &middot; Estimated total</span>
-                        <strong id="adminTotal" class="fs-5">₹{{ number_format($eventRequest->estimated_total,0) }}</strong>
-                    </div>
-                </x-premium.card>
-
-                <div class="d-none d-lg-flex justify-content-end mt-3 mb-3">
-                    <button type="submit" class="btn btn-dark">Save Changes</button>
                 </div>
-            </form>
-
-            {{-- Decision actions --}}
-            @if($canDecide)
-            <x-premium.card class="mb-3" id="decisionSection">
-                <div class="erq-h">Decision</div>
-                <div class="erq-h-sub">Approve to confirm this event, or send it back for changes</div>
-                <div class="d-flex gap-2 flex-wrap">
-                    <form method="POST" action="{{ route('admin.event-requests.approve', $eventRequest) }}" id="approveForm">
-                        @csrf
-                        <button class="btn btn-success" onclick="return confirm('Approve and add to the calendar?')"><i class="bi bi-check-lg me-1"></i>Approve</button>
-                    </form>
-                    <button class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#needChangesModal"><i class="bi bi-pencil-square me-1"></i>Need Changes</button>
-                    <button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectModal"><i class="bi bi-x-lg me-1"></i>Reject</button>
+                <div class="erq-chg" id="changesMadeBar" hidden>
+                    <span>Compared with what the customer chose:</span>
+                    <span class="--a"><span id="changesAdded">0</span> added</span>
+                    <span class="--d"><span id="changesRemoved">0</span> removed</span>
                 </div>
-            </x-premium.card>
-            @endif
+                <div class="erq-cats" id="menuCategoriesList"></div>
+            </section>
 
-            @if($eventRequest->status === 'scheduled' && $eventRequest->hallBooking)
-                <x-premium.card class="mb-3">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div>
-                            <div class="fw-bold small text-success"><i class="bi bi-calendar-check me-1"></i>On the calendar</div>
-                            <div class="text-muted small">This request created a confirmed booking.</div>
-                        </div>
-                        <a href="{{ route('hall.bookings.show', $eventRequest->hallBooking) }}" class="btn btn-outline-dark btn-sm">View booking</a>
-                    </div>
-                </x-premium.card>
-            @endif
-        </div>
+            <section class="erq-card" id="eventDetailsSection" style="--acc:#2c5784">
+                <div class="erq-card-h"><h2><i class="bi bi-card-text"></i> Event details</h2></div>
+                <div class="erq-card-b erq-fields">
+                    @php $f = fn ($n) => $errors->has($n) ? '--err' : ''; @endphp
+                    <div class="--w2"><label for="f_name">Customer name <em>*</em></label>
+                        <input id="f_name" name="client_name" class="{{ $f('client_name') }}" value="{{ old('client_name', $er->client_name) }}" maxlength="150" required>
+                        @error('client_name')<div class="erq-e">{{ $message }}</div>@enderror</div>
+                    <div class="--w2"><label for="f_event">Event name</label>
+                        <input id="f_event" name="event_name" class="{{ $f('event_name') }}" value="{{ old('event_name', $er->event_name) }}" maxlength="150" placeholder="e.g. Ravi & Meena wedding">
+                        @error('event_name')<div class="erq-e">{{ $message }}</div>@enderror</div>
+                    <div class="--w2"><label for="f_mobile">Mobile number <em>*</em></label>
+                        <input id="f_mobile" name="client_mobile" inputmode="numeric" class="{{ $f('client_mobile') }}" value="{{ old('client_mobile', $er->client_mobile) }}" required>
+                        @error('client_mobile')<div class="erq-e">{{ $message }}</div>@enderror</div>
+                    <div class="--w2"><label for="f_email">Email</label>
+                        <input id="f_email" type="email" name="client_email" class="{{ $f('client_email') }}" value="{{ old('client_email', $er->client_email) }}" maxlength="150">
+                        @error('client_email')<div class="erq-e">{{ $message }}</div>@enderror</div>
+                    <div><label for="f_date">Event date <em>*</em></label>
+                        <input id="f_date" type="date" name="event_date" class="{{ $f('event_date') }}" value="{{ old('event_date', $er->event_date?->toDateString()) }}" required>
+                        @error('event_date')<div class="erq-e">{{ $message }}</div>@enderror</div>
+                    <div><label for="guestCountInput">Guests <em>*</em></label>
+                        <input id="guestCountInput" type="number" min="1" max="20000" name="guest_count" class="{{ $f('guest_count') }}" value="{{ old('guest_count', $er->guest_count) }}" required>
+                        @error('guest_count')<div class="erq-e">{{ $message }}</div>@enderror</div>
+                    <div><label for="f_meal">Meal <em>*</em></label>
+                        <select id="f_meal" name="meal_type" class="{{ $f('meal_type') }}" required>
+                            @foreach(\App\Models\EventRequest::mealTypes() as $value => $label)<option value="{{ $value }}" @selected(old('meal_type', $er->meal_type) === $value)>{{ $label }}</option>@endforeach
+                        </select></div>
+                    <div><label for="f_menu">Menu type <em>*</em></label>
+                        <select id="f_menu" name="menu_type" class="{{ $f('menu_type') }}" required>
+                            @foreach(\App\Models\EventRequest::menuTypes() as $value => $label)<option value="{{ $value }}" @selected(old('menu_type', $er->menu_type) === $value)>{{ $label }}</option>@endforeach
+                        </select></div>
+                    <div class="--all"><label for="f_note">Special instructions</label>
+                        <textarea id="f_note" name="special_instructions" rows="3" maxlength="2000">{{ old('special_instructions', $er->special_instructions) }}</textarea></div>
+                </div>
+            </section>
 
-        <div class="col-lg-4">
-            <div class="erq-sidebar-sticky">
+            <div class="erq-save">
+                <div><strong id="stickyTotal">₹0</strong><span id="stickyGuestCount">0</span> guests × <span id="adminPerPerson">₹0</span></div>
+                <span class="erq-dirty" id="dirtyNote" hidden>Not saved yet</span>
+                <button type="submit" class="erq-btn --dark">Save changes</button>
+            </div>
+        </form>
 
-                {{-- Request summary — mirrors the sticky mobile bar's numbers --}}
-                <x-premium.card class="mb-3">
-                    <div class="erq-h mb-2">Request Summary</div>
-                    <div class="erq-stat-line"><span class="k">Items</span><strong id="sideCount">0</strong></div>
-                    <div class="erq-stat-line"><span class="k">Veg</span><strong id="sideVeg">0</strong></div>
-                    <div class="erq-stat-line"><span class="k">Non-Veg</span><strong id="sideNonVeg">0</strong></div>
-                    <div class="erq-stat-line"><span class="k">Per Person</span><strong id="sidePerPerson">₹0</strong></div>
-                    <div class="erq-stat-line total"><span class="k">Estimated Total</span><strong id="sideTotal" class="fs-6">₹0</strong></div>
-
+        <aside class="erq-side" aria-label="Summary">
+            <section class="erq-card" style="--acc:var(--ef-emerald)">
+                <div class="erq-card-h"><h2><i class="bi bi-receipt"></i> Price</h2></div>
+                <div class="erq-card-b">
+                    <div class="erq-kv"><span>Dishes</span><strong id="sideCount">0</strong></div>
+                    <div class="erq-kv"><span class="--v"><i class="erq-veg"></i> Veg</span><strong id="sideVeg">0</strong></div>
+                    <div class="erq-kv"><span class="--v"><i class="erq-veg --non"></i> Non-veg</span><strong id="sideNonVeg">0</strong></div>
+                    <div class="erq-kv"><span>Per person</span><strong id="sidePerPerson">₹0</strong></div>
+                    <div class="erq-kv"><span>Guests</span><strong id="sideGuests">0</strong></div>
+                    <div class="erq-tot"><span>Estimated total</span><strong id="sideTotal">₹0</strong></div>
+                    <p class="erq-was" id="savedTotal" data-saved="{{ (float) $er->estimated_total }}" hidden>Saved total: ₹{{ number_format($er->estimated_total, 0) }}</p>
                     @if($canDecide)
-                        <hr>
-                        <div class="d-grid gap-2">
-                            <button type="submit" form="approveForm" class="btn btn-success btn-sm" onclick="return confirm('Approve and add to the calendar?')"><i class="bi bi-check-lg me-1"></i>Approve</button>
-                            <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#needChangesModal"><i class="bi bi-pencil-square me-1"></i>Need Changes</button>
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal"><i class="bi bi-x-lg me-1"></i>Reject</button>
+                        <div class="erq-dec">
+                            <button type="button" class="erq-btn --ok" data-ask="approveForm" data-ask-title="Approve this request?" data-ask-text="It will be added to the booking calendar." data-ask-ok="Approve"><i class="bi bi-check-lg"></i> Approve</button>
+                            <button type="button" class="erq-btn --sm" data-bs-toggle="modal" data-bs-target="#needChangesModal">Ask for changes</button>
+                            <button type="button" class="erq-btn --sm --bad" data-bs-toggle="modal" data-bs-target="#rejectModal">Reject</button>
                         </div>
                     @endif
-                </x-premium.card>
+                </div>
+            </section>
 
-                {{-- Revision timeline — collapsed by default on mobile, always visible on desktop --}}
-                <x-premium.card>
-                    <button type="button" class="erq-history-toggle" id="historyToggle" aria-expanded="false" aria-controls="historyBody">
-                        <span class="erq-h mb-0">History &middot; {{ $eventRequest->revisions->count() }} {{ Str::plural('update', $eventRequest->revisions->count()) }}</span>
-                        <i class="bi bi-chevron-down erq-history-chevron"></i>
-                    </button>
-                    <div class="d-none d-lg-block erq-h mb-2" style="margin-top:0">History</div>
-                    <div class="d-flex flex-column gap-3 erq-history-body" id="historyBody">
-                        @forelse($eventRequest->revisions as $rev)
-                            <div class="d-flex gap-2">
-                                <div class="mt-1"><i class="bi bi-circle-fill" style="font-size:.5rem;color:#B8893E"></i></div>
-                                <div>
-                                    <div class="small fw-bold">{{ \App\Models\EventRequestRevision::labels()[$rev->action] ?? $rev->action }}</div>
-                                    <div class="text-muted" style="font-size:.72rem">{{ $rev->actor_name ?? ucfirst($rev->actor_type) }} &middot; {{ $rev->created_at->format('d M, h:i A') }}</div>
-                                    @if($rev->comment)
-                                        <div class="small mt-1 p-2 bg-light rounded-2">{{ $rev->comment }}</div>
-                                    @endif
-                                </div>
-                            </div>
+            <section class="erq-card">
+                <div class="erq-card-h"><h2><i class="bi bi-link-45deg"></i> Customer link</h2></div>
+                <div class="erq-card-b">
+                    @if($publicUrl)
+                        <input type="text" class="erq-link" readonly value="{{ $publicUrl }}" aria-label="Customer link" onfocus="this.select()">
+                        <div class="erq-la">
+                            <button type="button" class="erq-btn --sm" data-copy="{{ $publicUrl }}"><i class="bi bi-copy"></i> <span>Copy</span></button>
+                            <a class="erq-btn --sm" href="{{ $waHref }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+                            <button type="button" class="erq-btn --sm" data-ask="regenForm" data-ask-title="Make a new link?" data-ask-text="The old link will stop working. Send the new one to the customer." data-ask-ok="Make new link">New link</button>
+                            <button type="button" class="erq-btn --sm --bad" data-ask="offForm" data-ask-title="Turn off this link?" data-ask-text="The customer will not be able to open it." data-ask-ok="Turn off">Turn off</button>
+                        </div>
+                    @else
+                        <p style="margin:0 0 10px;font-size:.86rem;color:var(--ef-muted)">The link is off. The customer cannot open this request.</p>
+                        <button type="submit" form="regenForm" class="erq-btn --sm">Create new link</button>
+                    @endif
+                </div>
+            </section>
+
+            <section class="erq-card" style="--acc:#2c5784">
+                <div class="erq-card-h"><h2><i class="bi bi-clock-history"></i> History</h2></div>
+                <div class="erq-card-b">
+                    <ol class="erq-tl">
+                        @forelse($er->revisions->reverse() as $rev)
+                            <li><strong>{{ \App\Models\EventRequestRevision::labels()[$rev->action] ?? $rev->action }}</strong>
+                                <small>{{ $rev->actor_name ?? ucfirst($rev->actor_type) }} · {{ $ist($rev->created_at) }}</small>
+                                @if($rev->comment)<p>{{ $rev->comment }}</p>@endif</li>
                         @empty
-                            <div class="text-muted small">No previous updates.</div>
+                            <li>No updates yet.</li>
                         @endforelse
-                    </div>
-                </x-premium.card>
-            </div>
-        </div>
+                    </ol>
+                </div>
+            </section>
+        </aside>
     </div>
-
-</div>
 </div>
 
-{{-- Sticky mobile action bar — keeps guest count / estimated total and the
-     primary Save action visible without scrolling back down. --}}
-<div class="erq-mobile-bar d-lg-none">
-    <div class="meta">
-        <div class="sub"><span id="stickyGuestCount">0</span> Guests</div>
-        <div class="amount" id="stickyTotal">₹0</div>
-    </div>
-    <button type="submit" form="adminEditForm" class="btn btn-dark">Save Changes</button>
-</div>
-<div class="erq-bar-spacer"></div>
+<form method="POST" action="{{ route('admin.event-requests.regenerate-link', $er) }}" id="regenForm" hidden>@csrf</form>
+@if($token)<form method="POST" action="{{ route('admin.event-requests.deactivate-link', $er) }}" id="offForm" hidden>@csrf</form>@endif
 
-{{-- Need Changes modal --}}
-<div class="modal fade" id="needChangesModal" tabindex="-1">
-    <div class="modal-dialog">
-        <form method="POST" action="{{ route('admin.event-requests.need-changes', $eventRequest) }}" class="modal-content">
+@if($canDecide)
+<form method="POST" action="{{ route('admin.event-requests.approve', $er) }}" id="approveForm" hidden>@csrf</form>
+
+<div class="modal fade" id="needChangesModal" tabindex="-1" aria-labelledby="ncTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{{ route('admin.event-requests.need-changes', $er) }}" class="modal-content">
             @csrf
-            <div class="modal-header"><h5 class="modal-title">Request changes from client</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-header"><h5 class="modal-title" id="ncTitle">Ask the customer for changes</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
             <div class="modal-body">
-                <label class="form-label small fw-bold">Comment to client</label>
-                <textarea class="form-control" name="comment" rows="4" placeholder="e.g. Paneer Tikka unavailable, please choose another starter." required></textarea>
+                <label class="form-label small fw-bold" for="ncComment">What should they change?</label>
+                <textarea class="form-control" id="ncComment" name="comment" rows="4" placeholder="e.g. Paneer Tikka is not available, please choose another starter." required></textarea>
             </div>
-            <div class="modal-footer"><button class="btn btn-warning">Send</button></div>
+            <div class="modal-footer"><button type="button" class="erq-btn" data-bs-dismiss="modal">Cancel</button><button class="erq-btn --dark">Send back</button></div>
         </form>
     </div>
 </div>
 
-{{-- Reject modal --}}
-<div class="modal fade" id="rejectModal" tabindex="-1">
-    <div class="modal-dialog">
-        <form method="POST" action="{{ route('admin.event-requests.reject', $eventRequest) }}" class="modal-content">
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-labelledby="rjTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{{ route('admin.event-requests.reject', $er) }}" class="modal-content">
             @csrf
-            <div class="modal-header"><h5 class="modal-title">Reject this request</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-header"><h5 class="modal-title" id="rjTitle">Reject this request</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
             <div class="modal-body">
-                <label class="form-label small fw-bold">Reason</label>
-                <textarea class="form-control" name="comment" rows="4" required></textarea>
+                <label class="form-label small fw-bold" for="rjComment">Reason</label>
+                <textarea class="form-control" id="rjComment" name="comment" rows="4" required></textarea>
             </div>
-            <div class="modal-footer"><button class="btn btn-danger">Reject</button></div>
+            <div class="modal-footer"><button type="button" class="erq-btn" data-bs-dismiss="modal">Cancel</button><button class="erq-btn --bad">Reject</button></div>
         </form>
     </div>
 </div>
+@endif
 
-{{-- Before-saving confirmation --}}
-<div class="modal fade" id="confirmSaveModal" tabindex="-1">
-    <div class="modal-dialog">
+{{-- one confirm box for approve / new link / turn off --}}
+<div class="modal fade" id="askModal" tabindex="-1" aria-labelledby="askTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header"><h5 class="modal-title">Confirm menu changes</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-header"><h5 class="modal-title" id="askTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
             <div class="modal-body">
-                <div class="d-flex justify-content-between mb-2"><span class="text-muted small">Client Selected</span><strong id="confirmBaselineCount">0 Items</strong></div>
-                <div class="text-center text-muted small mb-2"><i class="bi bi-arrow-down"></i></div>
-                <div class="d-flex justify-content-between mb-3"><span class="text-muted small">Final Menu</span><strong id="confirmFinalCount">0 Items</strong></div>
-                <div class="d-flex justify-content-between small"><span class="text-primary">Added</span><strong id="confirmAdded">0</strong></div>
-                <div class="d-flex justify-content-between small mb-3"><span class="text-danger">Removed</span><strong id="confirmRemoved">0</strong></div>
-                <div class="d-flex justify-content-between border-top pt-2"><span class="fw-bold">New Total</span><strong id="confirmNewTotal">₹0/person</strong></div>
+                <p class="mb-0" id="askText"></p>
+                <p class="erq-msg --bad mt-3 mb-0" id="askDirty" hidden>You have changes that are not saved. They will be lost. Cancel and press “Save changes” first to keep them.</p>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-dark" id="confirmSaveBtn">Save Changes</button>
-            </div>
+            <div class="modal-footer"><button type="button" class="erq-btn" data-bs-dismiss="modal">Cancel</button><button type="submit" class="erq-btn --dark" id="askOk"></button></div>
         </div>
     </div>
 </div>
 
+{{-- shown before saving when the menu was changed --}}
+<div class="modal fade" id="confirmSaveModal" tabindex="-1" aria-labelledby="csTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="csTitle">Save the new menu?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <div class="erq-kv"><span>Customer chose</span><strong id="confirmBaselineCount"></strong></div>
+                <div class="erq-kv"><span>Added by us</span><strong id="confirmAdded"></strong></div>
+                <div class="erq-kv"><span>Removed</span><strong id="confirmRemoved"></strong></div>
+                <div class="erq-kv"><span>Final menu</span><strong id="confirmFinalCount"></strong></div>
+                <div class="erq-tot"><span>New price per person</span><strong id="confirmNewTotal"></strong></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="erq-btn" data-bs-dismiss="modal">Cancel</button><button type="button" class="erq-btn --dark" id="confirmSaveBtn">Save changes</button></div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
 <script>
 (function () {
-    const menuData = JSON.parse(document.getElementById('erqMenuData').textContent || '[]');
-    const initialSelected = JSON.parse(document.getElementById('erqSelectedIds').textContent || '[]').map(Number);
-    const baselineIds = JSON.parse(document.getElementById('erqBaselineIds').textContent || '[]').map(Number);
+    const $ = id => document.getElementById(id);
+    const read = id => JSON.parse($(id).textContent || '[]');
+    const menuData = read('erqMenuData');
+    const initial = new Set(read('erqSelectedIds').map(Number));
+    const baseline = new Set(read('erqBaselineIds').map(Number));
+    const current = new Set(initial);
+    const index = new Map();
+    menuData.forEach(cat => cat.items.forEach(item => index.set(item.id, item)));
 
-    let current = new Set(initialSelected);
-    const baseline = new Set(baselineIds);
-    const itemIndex = new Map(); // id -> { item, categoryId, categoryName }
-    menuData.forEach(cat => cat.items.forEach(item => itemIndex.set(item.id, { item, categoryId: cat.id, categoryName: cat.name })));
-
-    let viewMode = 'selected'; // selected | all
-    let quickFilter = '';
-    const collapsedCats = new Set(); // explicit user choice — never inferred from what happened to render last pass
-
+    let viewMode = 'selected', quickFilter = '', search = '', detailsDirty = false;
+    const collapsed = new Set();
     const rupee = v => '₹' + Math.round(v).toLocaleString('en-IN');
-    const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const dishes = n => n + (n === 1 ? ' dish' : ' dishes');
+    const form = $('adminEditForm');
 
-    function itemStatus(id) {
-        const isCurrent = current.has(id);
-        const wasBaseline = baseline.has(id);
-        if (isCurrent && wasBaseline) return 'client';
-        if (isCurrent && !wasBaseline) return 'added';
-        if (!isCurrent && wasBaseline) return 'removed';
-        return 'unselected';
-    }
+    const statusOf = id => current.has(id) ? (baseline.has(id) ? 'client' : 'added') : (baseline.has(id) ? 'removed' : 'unselected');
+    const menuDirty = () => current.size !== initial.size || [...current].some(id => !initial.has(id));
+    const isDirty = () => detailsDirty || menuDirty();
+    const perPerson = () => [...current].reduce((s, id) => s + (index.get(id)?.price || 0), 0);
+    const added = () => [...current].filter(id => !baseline.has(id)).length;
+    const removed = () => [...baseline].filter(id => !current.has(id)).length;
 
-    function passesQuickFilter(item, status) {
-        if (quickFilter === 'added') return status === 'added';
-        if (quickFilter === 'removed') return status === 'removed';
-        if (quickFilter === 'veg') return item.is_veg;
-        if (quickFilter === 'non_veg') return !item.is_veg;
-        if (quickFilter === 'popular') return item.is_popular;
-        return true;
-    }
-
-    function syncHiddenInputs() {
-        const container = document.getElementById('selectedInputsContainer');
-        container.innerHTML = '';
-        current.forEach(id => {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'menu_item_ids[]';
-            input.value = id;
-            container.appendChild(input);
-        });
+    function visible(item) {
+        const s = statusOf(item.id);
+        if (viewMode === 'selected' && s === 'unselected') return false;
+        if (search && !item.name.toLowerCase().includes(search)) return false;
+        return { added: s === 'added', removed: s === 'removed', veg: item.is_veg, non_veg: !item.is_veg, popular: item.is_popular }[quickFilter] ?? true;
     }
 
     function toggle(id) {
-        if (current.has(id)) current.delete(id); else current.add(id);
-        syncHiddenInputs();
-        renderAll();
+        current.has(id) ? current.delete(id) : current.add(id);
+        render();
+        document.querySelector(`.erq-row[data-item-id="${id}"]`)?.focus({ preventScroll: true });
     }
 
     function buildRow(item) {
-        const status = itemStatus(item.id);
-        if (!passesQuickFilter(item, status)) return null;
-        if (viewMode === 'selected' && status === 'unselected') return null;
-
-        const glyphs = { client: '✓', added: '+', removed: '−', unselected: '○' };
-        const tagLabel = { client: 'Client Selected', added: 'Admin Added', removed: 'Admin Removed', unselected: '' };
-
+        const s = statusOf(item.id);
         const row = document.createElement('div');
-        row.className = 'erq-row ' + status;
+        row.className = 'erq-row ' + s;
         row.dataset.itemId = item.id;
-        row.setAttribute('role', 'checkbox');
-        row.setAttribute('aria-checked', status === 'client' || status === 'added' ? 'true' : 'false');
         row.tabIndex = 0;
-
-        row.innerHTML = `
-            <span class="erq-row-glyph">${glyphs[status]}</span>
-            <div class="erq-row-main">
-                <span class="erq-row-name"></span>
-                ${tagLabel[status] ? `<span class="erq-row-tag text-muted">(${tagLabel[status]})</span>` : ''}
-            </div>
-            <span class="erq-row-price text-muted">₹${Math.round(item.price)}</span>
-        `;
-        row.querySelector('.erq-row-name').textContent = item.name;
+        row.setAttribute('role', 'checkbox');
+        row.setAttribute('aria-checked', current.has(item.id) ? 'true' : 'false');
+        row.innerHTML = `<span class="erq-tick" aria-hidden="true">${{ client: '✓', added: '+', removed: '−', unselected: '' }[s]}</span>
+            <span class="erq-veg ${item.is_veg ? '' : '--non'}" title="${item.is_veg ? 'Veg' : 'Non-veg'}"></span>
+            <span class="erq-n"><span></span>${{ added: '<small>Added by us</small>', removed: '<small>Removed</small>' }[s] || ''}</span>
+            <span class="erq-p">₹${Math.round(item.price)}</span>`;
+        row.querySelector('.erq-n span').textContent = item.name;
         row.addEventListener('click', () => toggle(item.id));
         row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(item.id); } });
         return row;
     }
 
-    function renderCategories() {
-        const container = document.getElementById('menuCategoriesList');
-        container.innerHTML = '';
-
-        menuData.forEach(category => {
-            const rows = category.items.map(buildRow).filter(Boolean);
-            if (!rows.length) return;
-
-            const selectedInCat = category.items.filter(i => current.has(i.id)).length;
-            const totalInCat = category.items.length;
-
+    function renderMenu() {
+        const box = $('menuCategoriesList');
+        box.innerHTML = '';
+        menuData.forEach(cat => {
+            const items = cat.items.filter(visible);
+            if (!items.length) return;
             const block = document.createElement('div');
-            block.className = 'erq-cat-block' + (collapsedCats.has(category.id) ? ' collapsed' : '');
-            block.dataset.categoryId = category.id;
-
-            const head = document.createElement('div');
-            head.className = 'erq-cat-head';
-            head.innerHTML = `
-                <span class="erq-cat-head-name"><i class="bi bi-chevron-down erq-cat-chevron"></i> ${category.icon} <span></span></span>
-                <span class="erq-cat-head-progress ${selectedInCat ? 'has-selection' : ''}">${selectedInCat} of ${totalInCat} Selected</span>
-            `;
-            head.querySelector('.erq-cat-head-name span:last-child').textContent = category.name;
+            block.className = 'erq-cat' + (collapsed.has(cat.id) ? ' collapsed' : '');
+            const head = document.createElement('button');
+            head.type = 'button'; head.className = 'erq-cat-h';
+            head.setAttribute('aria-expanded', String(!collapsed.has(cat.id)));
+            head.innerHTML = '<i class="bi bi-chevron-down"></i><span></span><small></small>';
+            head.querySelector('span').textContent = cat.name;
+            head.querySelector('small').textContent = cat.items.filter(i => current.has(i.id)).length + ' of ' + cat.items.length + ' chosen';
             head.addEventListener('click', () => {
-                if (collapsedCats.has(category.id)) collapsedCats.delete(category.id);
-                else collapsedCats.add(category.id);
+                collapsed.has(cat.id) ? collapsed.delete(cat.id) : collapsed.add(cat.id);
                 block.classList.toggle('collapsed');
+                head.setAttribute('aria-expanded', String(!collapsed.has(cat.id)));
             });
-
             const body = document.createElement('div');
-            body.className = 'erq-cat-body';
-            rows.forEach(r => body.appendChild(r));
-
-            block.appendChild(head);
-            block.appendChild(body);
-            container.appendChild(block);
+            body.className = 'erq-cat-b';
+            items.forEach(i => body.appendChild(buildRow(i)));
+            block.append(head, body);
+            box.appendChild(block);
         });
-
-        if (!container.children.length) {
-            container.innerHTML = '<div class="text-center text-muted small py-4">Nothing matches this view. Try "Show All" or clear filters.</div>';
+        const nothingChosen = viewMode === 'selected' && !current.size && !baseline.size;
+        $('menuTools').hidden = nothingChosen;
+        if (!box.children.length) {
+            box.innerHTML = nothingChosen
+                ? '<div class="erq-empty"><i class="bi bi-basket"></i><strong>No dishes chosen yet</strong>The customer chooses them from the link, or you can choose for them.<br><button type="button" class="erq-btn --sm" data-open-menu><i class="bi bi-plus-lg"></i> Choose dishes</button></div>'
+                : '<div class="erq-empty"><i class="bi bi-search"></i><strong>No dishes match</strong>Try another word or filter.</div>';
         }
     }
 
-    function renderSummary() {
-        const list = document.getElementById('summaryList');
-        const byCategory = new Map();
-        current.forEach(id => {
-            const entry = itemIndex.get(id);
-            if (!entry) return;
-            if (!byCategory.has(entry.categoryName)) byCategory.set(entry.categoryName, []);
-            byCategory.get(entry.categoryName).push(entry.item);
-        });
-
-        if (!byCategory.size) {
-            list.innerHTML = '<div class="erq-menu-empty"><div class="glyph"><i class="bi bi-basket"></i></div><div>No menu selected.</div></div>';
-        } else {
-            list.innerHTML = '';
-            byCategory.forEach((items, categoryName) => {
-                const title = document.createElement('div');
-                title.className = 'erq-summary-cat-title';
-                title.textContent = categoryName;
-                list.appendChild(title);
-                items.forEach(item => {
-                    const row = document.createElement('div');
-                    row.className = 'erq-summary-item';
-                    row.innerHTML = '<span class="check">✓</span><span></span>';
-                    row.querySelector('span:last-child').textContent = item.name;
-                    list.appendChild(row);
-                });
-            });
-        }
-
-        document.getElementById('summaryCountBadge').textContent = current.size + ' Item' + (current.size === 1 ? '' : 's') + ' Selected';
+    function renderTotals() {
+        const guests = Number($('guestCountInput').value || 0), pp = perPerson(), total = pp * guests;
+        const veg = [...current].filter(id => index.get(id)?.is_veg).length;
+        $('chosenCount').textContent = $('sideCount').textContent = current.size;
+        $('sideVeg').textContent = veg;
+        $('sideNonVeg').textContent = current.size - veg;
+        $('sideGuests').textContent = $('stickyGuestCount').textContent = guests.toLocaleString('en-IN');
+        $('sidePerPerson').textContent = $('adminPerPerson').textContent = rupee(pp);
+        $('sideTotal').textContent = $('stickyTotal').textContent = rupee(total);
+        const saved = Number($('savedTotal').dataset.saved);
+        $('savedTotal').hidden = !saved || Math.round(saved) === Math.round(total);
+        $('dirtyNote').hidden = !isDirty();
+        $('dirtyNote').textContent = menuDirty() && !current.size ? 'Choose at least one dish' : 'Not saved yet';
+        $('changesMadeBar').hidden = !(added() || removed());
+        $('changesAdded').textContent = added();
+        $('changesRemoved').textContent = removed();
     }
 
-    function renderChangesBar() {
-        const added = [...current].filter(id => !baseline.has(id)).length;
-        const removed = [...baseline].filter(id => !current.has(id)).length;
-        const bar = document.getElementById('changesMadeBar');
-        if (added || removed) {
-            bar.classList.remove('d-none');
-            document.getElementById('changesAdded').textContent = added;
-            document.getElementById('changesRemoved').textContent = removed;
-        } else {
-            bar.classList.add('d-none');
-        }
+    function render() {
+        $('selectedInputsContainer').replaceChildren(...[...current].map(id => Object.assign(document.createElement('input'), { type: 'hidden', name: 'menu_item_ids[]', value: id })));
+        renderMenu();
+        renderTotals();
     }
 
-    function recalcTotals() {
-        const guests = Number(document.getElementById('guestCountInput').value || 0);
-        const perPerson = [...current].reduce((s, id) => s + (itemIndex.get(id)?.item.price || 0), 0);
-        const total = perPerson * guests;
-        const vegCount = [...current].filter(id => itemIndex.get(id)?.item.is_veg).length;
-
-        document.getElementById('adminPerPerson').textContent = rupee(perPerson);
-        document.getElementById('adminTotal').textContent = rupee(total);
-        document.getElementById('sideCount').textContent = current.size;
-        document.getElementById('sideVeg').textContent = vegCount;
-        document.getElementById('sideNonVeg').textContent = current.size - vegCount;
-        document.getElementById('sidePerPerson').textContent = rupee(perPerson);
-        document.getElementById('sideTotal').textContent = rupee(total);
-        document.getElementById('stickyGuestCount').textContent = guests;
-        document.getElementById('stickyTotal').textContent = rupee(total);
+    function setMode(mode) {
+        viewMode = mode;
+        $('viewModeToggle').querySelectorAll('button').forEach(b => { const on = b.dataset.mode === mode; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+        renderMenu();
     }
-
-    function renderAll() {
-        renderCategories();
-        renderSummary();
-        renderChangesBar();
-        recalcTotals();
-    }
-
-    // View mode toggle
-    document.getElementById('viewModeToggle').querySelectorAll('button').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.getElementById('viewModeToggle').querySelectorAll('button').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            viewMode = btn.dataset.mode;
-            renderCategories();
-        });
+    $('viewModeToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
+    $('menuCategoriesList').addEventListener('click', e => { if (e.target.closest('[data-open-menu]')) setMode('all'); });
+    $('quickFilters').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        quickFilter = b.dataset.qf;
+        $('quickFilters').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+        renderMenu();
     });
+    $('dishSearch').addEventListener('input', e => { search = e.target.value.trim().toLowerCase(); renderMenu(); });
+    $('dishSearch').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    $('eventDetailsSection').addEventListener('input', () => { detailsDirty = true; renderTotals(); });
 
-    // Quick filters
-    document.getElementById('quickFilters').querySelectorAll('.erq-chip').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.getElementById('quickFilters').querySelectorAll('.erq-chip').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            quickFilter = btn.dataset.qf;
-            renderCategories();
-        });
-    });
+    document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+        const label = b.querySelector('span'), was = label.textContent;
+        try { await navigator.clipboard.writeText(b.dataset.copy); label.textContent = 'Copied'; }
+        catch (_) { label.textContent = 'Could not copy'; }
+        setTimeout(() => { label.textContent = was; }, 1800);
+    }));
 
-    // "Edit Selection" scrolls down and switches to Selected Only (so the
-    // admin lands exactly on what they need to review/edit).
-    document.getElementById('editSelectionBtn').addEventListener('click', () => {
-        document.getElementById('viewModeToggle').querySelector('[data-mode="selected"]').click();
-        document.getElementById('menuReviewSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    document.querySelectorAll('[data-ask]').forEach(b => b.addEventListener('click', () => {
+        $('askTitle').textContent = b.dataset.askTitle;
+        $('askText').textContent = b.dataset.askText;
+        $('askOk').textContent = b.dataset.askOk;
+        $('askOk').setAttribute('form', b.dataset.ask);
+        $('askDirty').hidden = !isDirty();
+        bootstrap.Modal.getOrCreateInstance($('askModal')).show();
+    }));
 
-    document.getElementById('guestCountInput').addEventListener('input', recalcTotals);
-
-    // History — collapsible on mobile only (CSS forces it open at lg+ and
-    // hides this toggle there, so the listener is inert but harmless on desktop).
-    const historyToggle = document.getElementById('historyToggle');
-    const historyBody = document.getElementById('historyBody');
-    historyToggle.addEventListener('click', () => {
-        const expanded = historyBody.classList.toggle('expanded');
-        historyToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    });
-
-    // Before-saving confirmation — only interrupts when the menu actually changed.
-    const form = document.getElementById('adminEditForm');
+    // Ask before saving, only when the menu was changed on this visit.
     let confirmedSave = false;
-    form.addEventListener('submit', function (e) {
-        if (confirmedSave) return;
-        const addedVsBaseline = [...current].filter(id => !baseline.has(id));
-        const removedVsBaseline = [...baseline].filter(id => !current.has(id));
-        if (addedVsBaseline.length === 0 && removedVsBaseline.length === 0) return; // nothing to confirm
-
-        // stopPropagation, not just preventDefault: admin-layout's global
-        // double-submit guard listens on `document` and would otherwise
-        // still disable the button + show "Processing…" even though we're
-        // not actually submitting yet (waiting on the confirm modal).
+    form.addEventListener('submit', e => {
+        if (confirmedSave || !menuDirty()) return;
+        // stopPropagation too: the layout's double-submit guard listens on `document` and would disable the button.
         e.preventDefault();
         e.stopPropagation();
-        const guests = Number(document.getElementById('guestCountInput').value || 0);
-        const perPerson = [...current].reduce((s, id) => s + (itemIndex.get(id)?.item.price || 0), 0);
-
-        document.getElementById('confirmBaselineCount').textContent = baseline.size + ' Items';
-        document.getElementById('confirmFinalCount').textContent = current.size + ' Items';
-        document.getElementById('confirmAdded').textContent = addedVsBaseline.length;
-        document.getElementById('confirmRemoved').textContent = removedVsBaseline.length;
-        document.getElementById('confirmNewTotal').textContent = rupee(perPerson) + '/person';
-
-        new bootstrap.Modal(document.getElementById('confirmSaveModal')).show();
+        if (!current.size) { setMode('all'); $('menuReviewSection').scrollIntoView({ block: 'start' }); return; }   // an empty menu is not saved by the server
+        $('confirmBaselineCount').textContent = dishes(baseline.size);
+        $('confirmFinalCount').textContent = dishes(current.size);
+        $('confirmAdded').textContent = added();
+        $('confirmRemoved').textContent = removed();
+        $('confirmNewTotal').textContent = rupee(perPerson());
+        bootstrap.Modal.getOrCreateInstance($('confirmSaveModal')).show();
     });
-    document.getElementById('confirmSaveBtn').addEventListener('click', () => {
+    $('confirmSaveBtn').addEventListener('click', () => {
         confirmedSave = true;
-        bootstrap.Modal.getInstance(document.getElementById('confirmSaveModal'))?.hide();
+        bootstrap.Modal.getInstance($('confirmSaveModal'))?.hide();
         form.submit();
     });
 
-    syncHiddenInputs();
-    renderAll();
+    render();
 })();
 </script>
+@endpush
 </x-admin-layout>
