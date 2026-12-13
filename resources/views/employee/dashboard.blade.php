@@ -191,9 +191,10 @@ a.ed-row:hover{background:var(--ef-bg-subtle);color:var(--ef-ink)}
         </section>
 
         {{-- Quick actions --}}
-        <nav class="ed-acts ed-a-acts" aria-label="Quick actions" style="--n:{{ $otOn ? 6 : 5 }}">
+        <nav class="ed-acts ed-a-acts" aria-label="Quick actions" style="--n:{{ $otOn ? 7 : 6 }}">
             <p class="ed-ah">Start something</p>
             <a class="ed-act" href="{{ route('inventory.material-requests.create') }}"><i class="bi bi-basket"></i><span>Request materials</span></a>
+            <a class="ed-act" href="{{ route('meal-register.entries.create') }}"><i class="bi bi-journal-check"></i><span>Meal entry</span></a>
             <a class="ed-act" href="{{ route('inventory.plans.suggestions') }}"><i class="bi bi-cart-plus"></i><span>Low stock → plan</span></a>
             <a class="ed-act" href="{{ route('employee.expense-requests.create') }}"><i class="bi bi-receipt"></i><span>Add expense</span></a>
             <a class="ed-act" href="{{ route('employee.leave.create') }}"><i class="bi bi-calendar-plus"></i><span>Apply leave</span></a>

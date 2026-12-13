@@ -140,6 +140,7 @@ test('future attendance cannot be created', function () {
 test('weekly off is displayed correctly in monthly history', function () {
     $user = User::factory()->create();
     Setting::set('weekly_off_days', json_encode([0])); // Sunday
+    Setting::set('weekly_off_ended_on', '');           // the old rule, still used for dates before the change
 
     $service = attendanceService();
     $monthStart = $service->today()->copy()->startOfMonth();

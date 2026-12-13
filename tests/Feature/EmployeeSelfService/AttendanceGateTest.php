@@ -95,6 +95,7 @@ test('holiday today unlocks the dashboard without attendance', function () {
 test('weekly off today unlocks the dashboard without attendance', function () {
     $user = User::factory()->create();
     Setting::set('weekly_off_days', json_encode([gateToday()->dayOfWeek]));
+    Setting::set('weekly_off_ended_on', '');   // only if a weekly off is ever switched back on
 
     $this->actingAs($user->fresh())->get(route('employee.dashboard'))->assertOk();
 });

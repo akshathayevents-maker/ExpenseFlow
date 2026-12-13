@@ -333,7 +333,10 @@ a.at-d:hover{filter:brightness(.95)}
     $calEnd = $monthStart->copy()->endOfMonth()->endOfWeek(\Carbon\Carbon::SUNDAY);
     $tone = ['present' => 'ok', 'half_day' => 'half', 'leave' => 'leave', 'half_day_leave' => 'leave', 'leave_pending' => 'half', 'absent' => 'bad', 'weekly_off' => 'off', 'holiday' => 'off', 'not_marked' => 'miss'];
     $pay = rtrim(rtrim(number_format($summary['payable_days'], 1), '0'), '.');
-    $legend = [['present', 'Present', 'ok'], ['half_day', 'Half Day', 'half'], ['leave', 'Leave', 'leave'], ['weekly_off', 'Weekly Off', 'off'], ['holiday', 'Holiday', 'off'], ['not_marked', 'Not Marked', 'miss']];
+    $legend = [['present', 'Present', 'ok'], ['half_day', 'Half Day', 'half'], ['leave', 'Leave', 'leave'], ['holiday', 'Holiday', 'off'], ['not_marked', 'Not Marked', 'miss']];
+    if (($summary['weekly_off'] ?? 0) > 0) {   // only months from before the weekly off ended
+        $legend[] = ['weekly_off', 'Weekly Off', 'off'];
+    }
 @endphp
 <section class="at-card at-month">
     <header class="at-mh">

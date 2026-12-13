@@ -57,12 +57,12 @@ class PayableDaysCalculator
             return [];
         }
 
-        $weeklyOffDays = $this->weeklyOffDays();
+        $weeklyOff = $this->weeklyOffRule();
         $holidayDates  = $this->holidayDateSet($start, $end);
 
         $dates = [];
         for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
-            if (! $this->isNonWorkingDay($date, $weeklyOffDays, $holidayDates)) {
+            if (! $this->isNonWorkingDay($date, $weeklyOff, $holidayDates)) {
                 $dates[] = $date->copy();
             }
         }
@@ -102,14 +102,14 @@ class PayableDaysCalculator
             return 0.0;
         }
 
-        $weeklyOffDays = $this->weeklyOffDays();
+        $weeklyOff = $this->weeklyOffRule();
         $holidayDates  = $this->holidayDateSet($start, $end);
         $attendanceByDate = $this->attendanceStatusByDate($user, $start, $end);
         $segmentUnitsByDate = $this->segmentHalfUnitsByDate($user, $start, $end);
 
         $halfUnits = 0; // running total in units of 0.5 days, as an integer
         for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
-            if ($this->isNonWorkingDay($date, $weeklyOffDays, $holidayDates)) {
+            if ($this->isNonWorkingDay($date, $weeklyOff, $holidayDates)) {
                 continue;
             }
 
@@ -152,7 +152,7 @@ class PayableDaysCalculator
             return 'holiday';
         }
 
-        if (in_array($day->dayOfWeek, $this->weeklyOffDays(), true)) {
+        if ($this->isWeeklyOff($day, $this->weeklyOffRule())) {
             return 'weekend';
         }
 
@@ -207,13 +207,26 @@ class PayableDaysCalculator
      * the comparison site. This equivalence is verified by a dedicated test
      * rather than assumed.
      *
-     * @return int[]
+     * The business stopped having a weekly off: from settings.weekly_off_ended_on
+     * (Y-m-d) onwards every day is a working day. Earlier dates keep the old
+     * rule, because salary is recalculated live and a past Sunday nobody was
+     * allowed to mark must not become an unpaid day. Empty = no end date.
+     *
+     * @return array{days: int[], ended_on: ?string}
      */
-    private function weeklyOffDays(): array
+    private function weeklyOffRule(): array
     {
         $days = Setting::get('weekly_off_days', []);
+        $days = array_map('intval', is_array($days) ? $days : []);
 
-        return array_map('intval', is_array($days) ? $days : []);
+        return ['days' => $days, 'ended_on' => $days ? (Setting::get('weekly_off_ended_on') ?: null) : null];
+    }
+
+    /** @param  array{days: int[], ended_on: ?string}  $rule */
+    private function isWeeklyOff(Carbon $date, array $rule): bool
+    {
+        return in_array($date->dayOfWeek, $rule['days'], true)
+            && ($rule['ended_on'] === null || $date->toDateString() < $rule['ended_on']);
     }
 
     /**
@@ -243,16 +256,16 @@ class PayableDaysCalculator
     }
 
     /**
-     * @param  int[]  $weeklyOffDays
+     * @param  array{days: int[], ended_on: ?string}  $weeklyOff
      * @param  array<string, true>  $holidayDates
      */
-    private function isNonWorkingDay(Carbon $date, array $weeklyOffDays, array $holidayDates): bool
+    private function isNonWorkingDay(Carbon $date, array $weeklyOff, array $holidayDates): bool
     {
         // Holiday takes classification priority over weekly-off when a date
         // is both (locked business decision), but for THIS class the two
         // conditions are combined with OR — the date is excluded once,
         // never subtracted twice, regardless of which reason(s) apply.
-        return in_array($date->dayOfWeek, $weeklyOffDays, true)
+        return $this->isWeeklyOff($date, $weeklyOff)
             || isset($holidayDates[$date->toDateString()]);
     }
 

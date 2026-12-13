@@ -23,6 +23,9 @@ use Illuminate\Validation\ValidationException;
  *
  * ── Locked business rules (v1) ──────────────────────────────────────────
  *
+ * NOTE (2026-12-13): the weekly off has ended — see PayableDaysCalculator::weeklyOffRule().
+ * "Weekly off" below now only ever applies to dates before that change.
+ *
  * 1. HOLIDAY / WEEKLY-OFF ARE NOT MARKABLE ATTENDANCE DAYS. An employee
  *    working on a holiday/weekly-off is tracked through the separate
  *    Overtime module (which already has its own weekday/weekend/holiday

@@ -47,7 +47,7 @@
                 <div style="grid-column: 1 / -1;display:flex;gap:8px;align-items:flex-start;background:var(--ef-surface-2,#f8f9fa);border-radius:8px;padding:12px">
                     <i class="bi bi-info-circle" style="color:var(--ef-faint);margin-top:2px"></i>
                     <div style="color:var(--ef-faint);font-size:.84rem">
-                        Regularization is not available for future dates, holidays, weekly-offs, or dates already covered by approved leave.
+                        Regularization is not available for future dates, holidays, or dates already covered by approved leave.
                     </div>
                 </div>
             </div>
