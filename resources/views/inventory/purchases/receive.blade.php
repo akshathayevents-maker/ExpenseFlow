@@ -61,7 +61,6 @@
 .gr-line:last-child{border-bottom:0}
 .gr-line[data-state=full]{--gr-tone:var(--ef-emerald)}
 .gr-line[data-state=short]{--gr-tone:var(--ef-amber);background:color-mix(in srgb,var(--ef-amber) 4%,transparent)}
-.gr-line[data-state=closed]{--gr-tone:var(--ef-danger);background:color-mix(in srgb,var(--ef-danger) 4%,transparent)}
 .gr-name{font-weight:750;font-size:.95rem;overflow-wrap:anywhere;min-width:0}
 .gr-name small{font-weight:600;color:var(--ef-ink-2)}
 .gr-sub{font-size:.76rem;color:var(--ef-muted);font-weight:500;margin-top:1px}
@@ -83,14 +82,12 @@
 .gr-diff{font-size:.78rem;margin-top:6px;color:color-mix(in srgb,var(--ef-amber) 62%,#000);font-weight:700}
 .gr-diff[hidden],.gr-more[hidden]{display:none}
 .gr-more{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;align-items:end;margin-top:10px;padding:10px;border-radius:10px;background:var(--ef-bg-subtle)}
-.gr-close{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:650;cursor:pointer;margin:0}
-.gr-close input{width:20px;height:20px;accent-color:var(--ef-amber)}
 @media (max-width:719.98px){
  .gr-hd h1{font-size:1.2rem}.gr-steps{margin-left:0}
  .gr-lh{display:none}
  .gr-items .gr-ch small{display:none}
  .gr-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;grid-template-areas:"nm nm amt" "q r mb";gap:8px 8px}
- .gr-name{grid-area:nm}.gr-amt{grid-area:amt;align-self:start}.gr-qcell{grid-area:q}.gr-rcell{grid-area:r}.gr-mb{grid-area:mb;align-self:center}
+ .gr-name,.gr-xn{padding-right:48px}.gr-name{grid-area:nm}.gr-amt{grid-area:amt;align-self:start;justify-self:end;white-space:nowrap}.gr-qcell{grid-area:q;align-self:start}.gr-rcell{grid-area:r;align-self:start}.gr-mb{grid-area:mb;align-self:start}
  .gr-mcap{display:block;position:absolute;top:-7px;left:9px;padding:0 4px;background:var(--ef-surface);font-size:.6rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ef-muted)}
  .gr-more{grid-template-columns:1fr}
  .gr-side .gr-confirm{display:none}
@@ -256,8 +253,8 @@
 
     @php
         // Pre-fill as "received exactly as ordered": full due qty, ordered rate, bill = due × rate (+ tax). User only edits differences.
-        // Unpriced line: suggest the item's average cost (only when units match) — shown as "check bill".
-        $guess = fn ($i) => (float) $i->rate > 0 ? (float) $i->rate : ($i->unit === $i->item?->unit && (float) $i->item?->average_cost > 0 ? round((float) $i->item->average_cost, 2) : null);
+        // Line ordered without a price: the last recorded price (GoodsReceiptService::lastRates), shown as "check bill".
+        $guess = fn ($i) => (float) $i->rate > 0 ? (float) $i->rate : ($lastRates[$i->id]['rate'] ?? null);
         $billNeeded = ! $purchase->bill && ! $purchase->receipts()->whereNotNull('bill_path')->exists();
         $billDefault = collect($lines)->sum(fn ($l) => $l['due'] * (float) $guess($l['i']) * (1 + (float) $l['i']->tax_percent / 100));
     @endphp
@@ -272,8 +269,7 @@
                 @foreach($lines as $l)
                     @php
                         $i = $l['i']; $due = $l['due']; $k = "lines.{$i->id}";
-                        $closeOld = old("$k.close");
-                        $moreOpen = $closeOld || old("$k.rejected") || old("$k.remarks") || $errors->has("$k.remarks");
+                        $moreOpen = old("$k.rejected") || old("$k.remarks") || $errors->has("$k.remarks");
                         $need = (float) $i->rate <= 0;
                     @endphp
                     <div class="gr-line" data-line data-line-id="{{ $i->id }}" data-due="{{ $due }}" data-rate="{{ $i->rate }}" data-tax="{{ $i->tax_percent }}" data-need="{{ $need ? 1 : 0 }}" data-name="{{ $i->item->name }}" data-state="">
@@ -289,10 +285,10 @@
                             <div class="gr-rcell">
                                 <label class="gr-in {{ $need ? '--need' : '' }}"><span class="gr-mcap">Rate{{ $need ? ' *' : '' }}</span><em class="--pre">₹</em>
                                     <input type="number" step="0.01" min="0" name="lines[{{ $i->id }}][rate]" value="{{ old("$k.rate", $guess($i) ? number_format($guess($i), 2, '.', '') : '') }}" placeholder="{{ $need ? 'required' : number_format($i->rate, 2, '.', '') }}" inputmode="decimal" data-rate-in aria-label="Rate on bill {{ $i->item->name }}"></label>
-                                @if($need && $guess($i))<div class="gr-hint"><i class="bi bi-info-circle"></i> Last cost — check bill</div>@endif
+                                @if($need && $guess($i))<div class="gr-hint"><i class="bi bi-info-circle"></i> {{ $lastRates[$i->id]['note'] }} — check bill</div>@endif
                             </div>
                             <div class="gr-amt" data-amt>—</div>
-                            <div class="gr-mb"><button type="button" class="gr-more-b" data-more aria-expanded="{{ $moreOpen ? 'true' : 'false' }}" title="Rejected / not coming / remarks"><i class="bi bi-three-dots"></i></button></div>
+                            <div class="gr-mb"><button type="button" class="gr-more-b" data-more aria-expanded="{{ $moreOpen ? 'true' : 'false' }}" title="Rejected / remarks" aria-label="Rejected or remarks for {{ $i->item->name }}"><i class="bi bi-three-dots"></i></button></div>
                         </div>
                         <div class="gr-diff" data-diff hidden></div>
                         <div class="gr-more" data-more-box @unless($moreOpen) hidden @endunless>
@@ -300,11 +296,6 @@
                                 <input class="ic-input" type="number" step="0.001" min="0" name="lines[{{ $i->id }}][rejected]" value="{{ old("$k.rejected") }}" inputmode="decimal" data-rej></label>
                             <label class="gr-f"><span class="gr-cap">Remarks <span data-rem-req hidden>(required)</span></span>
                                 <input class="ic-input" name="lines[{{ $i->id }}][remarks]" value="{{ old("$k.remarks") }}" maxlength="300" placeholder="Why short / rejected / rate changed" data-rem></label>
-                            <label class="gr-close">
-                                <input type="hidden" name="lines[{{ $i->id }}][close]" value="0">
-                                <input type="checkbox" name="lines[{{ $i->id }}][close]" value="1" @checked($closeOld) data-close>
-                                Rest not coming — close this item
-                            </label>
                         </div>
                         @error($k)<div class="gr-ferr --row"><i class="bi bi-exclamation-triangle-fill"></i> {{ $message }}</div>@enderror
                     </div>
@@ -335,7 +326,7 @@
                             <label class="gr-f"><span class="gr-cap">Bill no.</span>
                                 <input class="ic-input" name="bill_number" maxlength="100" value="{{ old('bill_number', $purchase->invoice_number) }}"></label>
                             <label class="gr-f"><span class="gr-cap">Bill amount ₹</span>
-                                <input class="ic-input" type="number" step="0.01" min="0" name="bill_amount" value="{{ old('bill_amount', $billDefault > 0 ? number_format($billDefault, 2, '.', '') : '') }}" inputmode="decimal" data-bill-amt></label>
+                                <input class="ic-input" type="number" step="0.01" min="0" name="bill_amount" value="{{ old('bill_amount', $billDefault > 0 ? number_format($billDefault, 2, '.', '') : '') }}" inputmode="decimal" data-bill-amt @if(old('bill_amount') === null && ! $errors->any()) data-auto @endif></label>
                         </div>
                     </div>
                 </section>
@@ -343,7 +334,7 @@
                     <div class="gr-ch"><b class="gr-n">3</b> Confirm</div>
                     <div class="gr-cb gr-tot">
                         <div><span>Items receiving</span><b data-t-items>0</b></div>
-                        <div><span>Short / closed</span><b data-t-short>0</b></div>
+                        <div><span>Short</span><b data-t-short>0</b></div>
                         <div class="--big"><span>Goods value</span><b>₹<span data-est>0.00</span></b></div>
                         <div class="gr-gap" data-est-note>Value of goods received</div>
                         <button class="ic-btn ic-btn--gold" type="submit"><i class="bi bi-box-arrow-in-down"></i> Confirm receipt</button>
@@ -411,7 +402,7 @@
         box.className = 'gr-scan';
         if (!d.ok && !d.matches.length) { box.innerHTML = `<h3 class="--bad"><i class="bi bi-exclamation-triangle"></i> Couldn't read the bill</h3><span class="--muted">${esc(d.message || '')} The bill is still attached — the order figures stay pre-filled.</span>`; return; }
         if (d.bill_number) put(form.querySelector('[name=bill_number]'), d.bill_number);
-        if (d.bill_total) put(form.querySelector('[data-bill-amt]'), d.bill_total.toFixed(2));
+        if (d.bill_total) { const ba = form.querySelector('[data-bill-amt]'); delete ba.dataset.auto; put(ba, d.bill_total.toFixed(2)); }
         const rows = d.matches.map(m => {
             const line = form.querySelector(`[data-line-id="${m.line_id}"]`); if (!line) return '';
             const chk = m.confidence !== 'high', due = parseFloat(line.dataset.due);
@@ -435,20 +426,20 @@
         let est = 0;
         form.querySelectorAll('[data-line]').forEach(line => {
             const due = num(line.dataset.due), recv = num(line.querySelector('[data-recv]').value);
-            const rej = num(line.querySelector('[data-rej]').value), close = line.querySelector('[data-close]').checked;
+            const rej = num(line.querySelector('[data-rej]').value);
             const rIn = line.querySelector('[data-rate-in]').value, rate = rIn === '' ? num(line.dataset.rate) : num(rIn);
             const amt = recv * rate * (1 + num(line.dataset.tax) / 100); est += amt;
             const ae = line.querySelector('[data-amt]');
             if (ae) ae.innerHTML = !recv ? '<small>not received</small>' : (rate ? '₹' + fmt(amt) : '<small>add rate</small>');
-            if (rej > 0 || close) { const mb = line.querySelector('[data-more-box]'); if (mb && mb.hidden) { mb.hidden = false; line.querySelector('[data-more]').setAttribute('aria-expanded', 'true'); } }
-            line.dataset.state = close ? 'closed' : (recv >= due - 0.0005 ? 'full' : (recv > 0 ? 'short' : ''));
+            if (rej > 0) { const mb = line.querySelector('[data-more-box]'); if (mb && mb.hidden) { mb.hidden = false; line.querySelector('[data-more]').setAttribute('aria-expanded', 'true'); } }
+            line.dataset.state = recv >= due - 0.0005 ? 'full' : (recv > 0 ? 'short' : '');
             const diff = line.querySelector('[data-diff]'), msgs = [];
             if (rej > 0) msgs.push(`${+rej.toFixed(3)} rejected — not added to stock`);
-            if (recv > 0 && recv < due - 0.0005) msgs.push(close ? `Short by ${+(due - recv).toFixed(3)} — will be closed` : `${+(due - recv).toFixed(3)} still due after this`);
-            if (rIn !== '' && Math.abs(num(rIn) - num(line.dataset.rate)) >= 0.005) msgs.push(`Rate ₹${fmt(num(rIn))} vs approved ₹${fmt(num(line.dataset.rate))}`);
+            if (recv > 0 && recv < due - 0.0005) msgs.push(`${+(due - recv).toFixed(3)} still due after this`);
+            if (rIn !== '' && num(line.dataset.rate) > 0 && Math.abs(num(rIn) - num(line.dataset.rate)) >= 0.005) msgs.push(`Rate ₹${fmt(num(rIn))} vs approved ₹${fmt(num(line.dataset.rate))}`);
             diff.textContent = msgs.join(' · '); diff.hidden = !msgs.length;
-            line.querySelector('[data-rem-req]').hidden = !(rej > 0 || close);
-            line.querySelector('[data-rem]').required = rej > 0 || close;
+            line.querySelector('[data-rem-req]').hidden = !(rej > 0);
+            line.querySelector('[data-rem]').required = rej > 0;
         });
         form.querySelectorAll('[data-xrow]').forEach(x => {
             const a = num(x.querySelector('[data-xq]').value) * num(x.querySelector('[data-xr]').value); est += a;
@@ -464,8 +455,10 @@
         const m = form.querySelector('[data-est-m]'); if (m) m.textContent = fmt(est);
         const lines = [...form.querySelectorAll('[data-line]')];
         const ti = form.querySelector('[data-t-items]'); if (ti) ti.textContent = lines.filter(l => num(l.querySelector('[data-recv]').value) > 0).length + ' of ' + lines.length;
-        const ts = form.querySelector('[data-t-short]'); if (ts) ts.textContent = lines.filter(l => l.dataset.state === 'short' || l.dataset.state === 'closed').length;
-        const bill = form.querySelector('[data-bill-amt]').value, note = form.querySelector('[data-est-note]');
+        const ts = form.querySelector('[data-t-short]'); if (ts) ts.textContent = lines.filter(l => l.dataset.state === 'short').length;
+        const billIn = form.querySelector('[data-bill-amt]');
+        if ('auto' in billIn.dataset) billIn.value = est ? est.toFixed(2) : '';   // follows the items until typed or read from the bill
+        const bill = billIn.value, note = form.querySelector('[data-est-note]');
         const gap = bill === '' ? 0 : num(bill) - est;
         note.textContent = Math.abs(gap) >= 1 ? `Bill ₹${fmt(num(bill))} differs by ₹${fmt(Math.abs(gap))}` : 'Value of goods received';
         note.classList.toggle('--warn', Math.abs(gap) >= 1);
@@ -641,6 +634,7 @@
         const rm = e.target.closest('[data-xrm]'); if (rm) { rm.closest('[data-xrow]').remove(); const w = form.querySelector('[data-extras]'); w.hidden = !w.querySelector('[data-xrow]'); update(); }
     });
 
+    form.querySelector('[data-bill-amt]').addEventListener('input', e => { delete e.target.dataset.auto; });
     form.addEventListener('input', update);
     form.addEventListener('change', update);
     update();

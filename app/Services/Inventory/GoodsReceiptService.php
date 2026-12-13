@@ -3,6 +3,7 @@
 namespace App\Services\Inventory;
 
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
 use App\Models\InventoryItem;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
@@ -25,6 +26,41 @@ class GoodsReceiptService
         private InventoryService $inventory,
         private AuditLogService $audit,
     ) {}
+
+    /**
+     * Last price recorded for each line's item, to pre-fill lines ordered without one: the latest goods receipt that was
+     * not undone (billed rate, else the line's rate), else the item's average cost. Per purchase-line unit, before tax.
+     *
+     * @return array<int, array{rate: float, note: string}> keyed by purchase_item_id; lines with no known price are absent
+     */
+    public function lastRates(Purchase $purchase): array
+    {
+        $purchase->loadMissing('items.item');
+        $latest = GoodsReceiptItem::with(['purchaseItem', 'receipt'])
+            ->where('received_base_quantity', '>', 0)
+            ->whereHas('receipt', fn ($q) => $q->whereNull('reversed_at'))
+            ->whereHas('purchaseItem', fn ($q) => $q->whereIn('inventory_item_id', $purchase->items->pluck('inventory_item_id')))
+            ->orderByDesc('id')->get()
+            ->filter(fn ($r) => (float) ($r->actual_rate ?: $r->purchaseItem->rate) > 0)
+            ->unique(fn ($r) => $r->purchaseItem->inventory_item_id)
+            ->keyBy(fn ($r) => $r->purchaseItem->inventory_item_id);
+        $factor = fn (PurchaseItem $pi) => $pi->quantity > 0 && $pi->base_quantity > 0 ? $pi->base_quantity / $pi->quantity : 1;
+        $out = [];
+        foreach ($purchase->items as $pi) {
+            if ($last = $latest[$pi->inventory_item_id] ?? null) {
+                $rate = (float) ($last->actual_rate ?: $last->purchaseItem->rate) / $factor($last->purchaseItem) * $factor($pi);
+                $note = 'Last price, '.$last->receipt->received_at->timezone('Asia/Kolkata')->format('d M Y');
+            } else {   // e.g. opening stock entered with a cost; average_cost includes tax
+                $rate = (float) $pi->item?->average_cost * $factor($pi) / (1 + (float) $pi->tax_percent / 100);
+                $note = 'Average cost';
+            }
+            if (round($rate, 2) > 0) {
+                $out[$pi->id] = ['rate' => round($rate, 2), 'note' => $note];
+            }
+        }
+
+        return $out;
+    }
 
     /**
      * $lines is keyed by purchase_item_id; quantities are in the purchase line's unit.

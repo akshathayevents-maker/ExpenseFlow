@@ -230,7 +230,7 @@ class PurchaseController extends Controller
         $this->authorize('receive', $purchase);
         $purchase->load('items.item', 'vendor');
 
-        return view('inventory.purchases.receive', ['purchase' => $purchase, 'token' => (string) Str::uuid()]);
+        return view('inventory.purchases.receive', ['purchase' => $purchase, 'token' => (string) Str::uuid(), 'lastRates' => $this->receipts->lastRates($purchase)]);
     }
 
     /** Scan the supplier bill and suggest received qty / rate per line (nothing saved). */

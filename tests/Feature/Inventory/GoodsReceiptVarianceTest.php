@@ -3,6 +3,7 @@
 use App\Models\GoodsReceipt;
 use App\Models\InventoryTransaction;
 use App\Models\Purchase;
+use App\Services\Inventory\GoodsReceiptService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -76,7 +77,7 @@ it('keeps partial receipts open when the rest is still coming', function () {
 
     expect($p->fresh()->status)->toBe('partially_received')->and($line->fresh()->pendingBaseQuantity())->toBe(4.0);
     $this->get(route('inventory.purchases.receive-form', $p))->assertOk()
-        ->assertSee('Due 4 kg')->assertSee('Rest not coming')->assertSee('name="bill_file"', false);
+        ->assertSee('Due 4 kg')->assertDontSee('Rest not coming')->assertSee('name="bill_file"', false);
 });
 
 it('receives everything as ordered in one tap from the purchase page, bill required', function () {
@@ -130,4 +131,35 @@ it('keeps short items open when more is coming', function () {
     // second delivery: bill already on file, so it is optional now
     $this->post(route('inventory.purchases.receive', $p), ['bill_file' => rcvBill(), 'mode' => 'all'])->assertSessionHasNoErrors();
     expect($p->fresh()->status)->toBe('received');
+});
+
+it('pre-fills a line ordered without a price with the last recorded price', function () {
+    $store = icUser('employee', true);
+    // last time: ordered at ₹50, billed ₹55
+    [$admin, $old, $oldLine, $item] = approvedPurchase();
+    $this->actingAs($store)->post(route('inventory.purchases.receive', $old), ['bill_file' => rcvBill(),
+        'lines' => [$oldLine->id => ['received' => 10, 'rate' => 55]]])->assertSessionHasNoErrors();
+
+    $new = Purchase::create(['purchase_date' => now()->toDateString(), 'supplier_name' => 'Local shop', 'status' => 'approved', 'created_by' => $admin->id,
+        'approved_by' => $admin->id, 'approved_at' => now(), 'subtotal' => 0, 'tax_amount' => 0, 'discount_amount' => 0, 'grand_total' => 0, 'payment_mode' => 'cash', 'payment_status' => 'unpaid']);
+    $mk = fn ($it, $unit, $base, $rate = 0) => $new->items()->create(['inventory_item_id' => $it->id, 'quantity' => 2, 'unit' => $unit, 'base_quantity' => $base,
+        'rate' => $rate, 'tax_percent' => 0, 'amount' => 2 * $rate, 'received_base_quantity' => 0]);
+    $same = $mk($item, 'kg', 2);
+    $bag = $mk($item, 'bag', 50);                       // 1 bag = 25 kg → 25 × ₹55
+    $opening = icItem('Jaggery', 'kg', 5);
+    $opening->forceFill(['average_cost' => 80])->save();
+    $avg = $mk($opening, 'kg', 2);
+    $never = $mk(icItem('Bajra', 'kg'), 'kg', 2);
+
+    $rates = app(GoodsReceiptService::class)->lastRates($new);
+    expect(array_map(fn ($r) => $r['rate'], $rates))->toEqual([$same->id => 55.0, $bag->id => 1375.0, $avg->id => 80.0]);
+
+    $this->get(route('inventory.purchases.receive-form', $new))->assertOk()
+        ->assertSee('value="55.00"', false)->assertSee('Last price, ')->assertSee('Average cost');
+    $this->get(route('inventory.purchases.show', $new))->assertOk()->assertSee('value="55.00"', false);
+
+    // an undone receipt no longer counts; the ordered price of this purchase always wins on the form
+    GoodsReceipt::first()->update(['reversed_at' => now()]);
+    $item->forceFill(['average_cost' => 0])->save();
+    expect(app(GoodsReceiptService::class)->lastRates($new->fresh()))->not->toHaveKey($same->id);
 });

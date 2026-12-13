@@ -61,16 +61,17 @@
     @php $unpricedDue = $dueLines->filter(fn ($l) => (float) $l['i']->rate <= 0); @endphp
     @foreach($dueLines as $l)@error('lines.'.$l['i']->id)<div class="qr-err">{{ $message }}</div>@enderror @endforeach
     @if($unpricedDue->isNotEmpty())
+        @php $lastRates = app(\App\Services\Inventory\GoodsReceiptService::class)->lastRates($purchase); @endphp
         <div class="qr-diff" style="margin-top:12px;padding-top:10px" data-prices>
-            <div class="qr-sub" style="margin-bottom:6px"><b>No price was entered when ordering.</b> Type the rate on the bill (per unit, before tax).</div>
+            <div class="qr-sub" style="margin-bottom:6px"><b>No price was entered when ordering.</b> Last prices are filled in where known. Check them with the bill (per unit, before tax).</div>
             <div class="qr-row --head"><span>Item</span><span>Due</span><span>Rate ₹</span></div>
             @foreach($unpricedDue as $l)
                 @php $i = $l['i']; @endphp
                 <div class="qr-row">
-                    <div class="qr-name">{{ $i->item->name }}<small>per {{ $i->unit }}</small></div>
+                    <div class="qr-name">{{ $i->item->name }}<small>per {{ $i->unit }}@isset($lastRates[$i->id]) · {{ $lastRates[$i->id]['note'] }}@endisset</small></div>
                     <span>{{ $l['due'] + 0 }} {{ $i->unit }}</span>
                     <input class="ic-input" type="number" step="0.01" min="0.01" inputmode="decimal" name="lines[{{ $i->id }}][rate]" required
-                           value="{{ old("lines.{$i->id}.rate") }}" placeholder="₹" aria-label="{{ $i->item->name }} billed rate" style="border-color:var(--ef-gold)">
+                           value="{{ old("lines.{$i->id}.rate", isset($lastRates[$i->id]) ? number_format($lastRates[$i->id]['rate'], 2, '.', '') : '') }}" placeholder="₹" aria-label="{{ $i->item->name }} billed rate" style="border-color:var(--ef-gold)">
                 </div>
             @endforeach
         </div>
