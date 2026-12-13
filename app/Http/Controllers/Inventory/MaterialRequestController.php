@@ -141,13 +141,32 @@ class MaterialRequestController extends Controller
         return view('inventory.material-requests.form', $this->formData(null, $prefill, $request->user()));
     }
 
-    /** Materials for a preparation typed in step 2: a standard recipe scaled to the people count (JSON, nothing saved). */
-    public function recipeLines(Request $request, RecipeStandardService $standards): JsonResponse
+    /**
+     * Materials for a preparation typed in step 2, scaled to the people count (JSON, nothing saved).
+     * Takes the recipe picked from the list, or the typed name when it matches none: then either the one recipe
+     * spelled that way, or "choices" for the user to pick from.
+     */
+    public function recipeLines(Request $request, HallOrderPrefillService $prefill): JsonResponse
     {
         $this->authorize('create', MaterialRequest::class);
-        $d = $request->validate(['recipe_id' => ['required', 'integer'], 'guest_count' => ['required', 'integer', 'min:1', 'max:100000']]);
+        $d = $request->validate([
+            'recipe_id' => ['required_without:name', 'integer'],
+            'name' => ['required_without:recipe_id', 'string', 'max:150'],
+            'guest_count' => ['required', 'integer', 'min:1', 'max:100000'],
+        ]);
 
-        return response()->json($standards->suggest((int) $d['recipe_id'], (int) $d['guest_count']) ?? ['lines' => []]);
+        $found = isset($d['recipe_id'])
+            ? ['recipe' => Recipe::whereNull('superseded_at')->find((int) $d['recipe_id']), 'choices' => []]
+            : $prefill->findByTypedName($d['name']);
+        if (! $recipe = $found['recipe']) {
+            return response()->json(['recipe' => null, 'lines' => [], 'unlinked' => [], 'choices' => $found['choices']]);
+        }
+
+        return response()->json([
+            'recipe' => $recipe->name,
+            'checked' => $recipe->isVerified(),   // kitchen has confirmed the quantities
+            'choices' => [],
+        ] + $prefill->materialsFor($recipe, (int) $d['guest_count']));
     }
 
     /** Pre-fill for a hall order: date, time, preparations from the final menu, materials from matching recipes. */
@@ -445,7 +464,7 @@ class MaterialRequestController extends Controller
                 ->orderBy('booking_date')->get(['id', 'customer_name', 'event_type', 'booking_date', 'number_of_people']),
             'mealTypes' => MealEntryItem::mealTypes(),
             'recipes' => Recipe::whereNull('superseded_at')->whereHas('ingredients', fn ($q) => $q->whereNotNull('quantity_per_guest'))->orderBy('name')->get(['id', 'name', 'version']),
-            // every current recipe for the preparation autosuggest; only those with per-person standards can fill materials
+            // every current recipe for the preparation autosuggest; fills materials from its standard or batch quantities
             'recipeNames' => Recipe::whereNull('superseded_at')->orderBy('name')->get(['id', 'name', 'name_ta']),
             'suggestion' => $suggestion,
             'token' => (string) Str::uuid(),

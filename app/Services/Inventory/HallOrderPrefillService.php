@@ -20,6 +20,11 @@ class HallOrderPrefillService
     /** yield units that mean "servings" (one serving per guest) */
     private const SERVING_UNITS = ['people', 'person', 'persons', 'pax', 'guest', 'guests', 'serving', 'servings', 'portion', 'portions', 'plate', 'plates', 'unit', 'units'];
 
+    /** on every recipe but never requested from the store; not worth a "pick by hand" line */
+    private const NOT_STOCKED = ['water', 'hot water', 'warm water', 'cold water', 'drinking water'];
+
+    private const MAX_CHOICES = 12;
+
     public function __construct(
         private UnitConversionService $units,
         private ItemCatalogueService $catalogue,
@@ -56,26 +61,17 @@ class HallOrderPrefillService
                 continue;
             }
             $count = (int) ($p['people'] ?: $people);
-            $perServing = $this->servingsFactor($recipe);
-            $used = 0;
-            foreach ($recipe->ingredients as $ing) {
-                if ($ing->is_optional) {
-                    continue;
-                }
-                $item = $this->itemFor($ing);
-                [$qty, $qtyUnit] = $this->quantityFor($ing, $perServing, $count);
-                if (! $item || $qty === null) {
-                    $unlinked[] = trim($ing->ingredient_name.($item ? ' (no quantity per person)' : '')).' — '.$recipe->name;
-
-                    continue;
-                }
-                [$q, $unit] = $this->inStockUnit($item, $qty, $qtyUnit);
-                $key = $item->id.'|'.$unit;
-                $lines[$key] ??= ['inventory_item_id' => $item->id, 'quantity' => 0, 'unit' => $unit, 'from' => []];
-                $lines[$key]['quantity'] = round($lines[$key]['quantity'] + $q, 3);
+            $materials = $this->materialsFor($recipe, $count);
+            foreach ($materials['lines'] as $l) {
+                $key = $l['inventory_item_id'].'|'.$l['unit'];
+                $lines[$key] ??= ['inventory_item_id' => $l['inventory_item_id'], 'quantity' => 0, 'unit' => $l['unit'], 'from' => []];
+                $lines[$key]['quantity'] = round($lines[$key]['quantity'] + $l['quantity'], 3);
                 $lines[$key]['from'][] = $recipe->name;
-                $used++;
             }
+            foreach ($materials['unlinked'] as $name) {
+                $unlinked[] = $name.' — '.$recipe->name;
+            }
+            $used = count($materials['lines']);
             $matched[] = ['menu' => $p['name'], 'recipe' => $recipe->name, 'recipe_id' => $recipe->id, 'people' => $count, 'items' => $used];
         }
 
@@ -92,6 +88,73 @@ class HallOrderPrefillService
             'menu_url' => route('hall.bookings.menu.edit', $b),
             'has_menu' => $menu->isNotEmpty(),
         ];
+    }
+
+    /**
+     * One recipe's materials for $people people, in stock units. The single place recipe quantities become request lines:
+     * the per-person standard when the ingredient has one, otherwise the recipe's batch quantity ÷ the people it serves.
+     * Optional ingredients are left out; what cannot be turned into a stock line is named in "unlinked".
+     *
+     * @return array{lines: list<array{inventory_item_id: int, quantity: float, unit: string}>, unlinked: list<string>}
+     */
+    public function materialsFor(Recipe $recipe, int $people): array
+    {
+        $recipe->loadMissing('ingredients.inventoryItem');
+        $perServing = $this->servingsFactor($recipe);
+        $lines = [];
+        $unlinked = [];
+        foreach ($recipe->ingredients as $ing) {
+            if ($ing->is_optional) {
+                continue;
+            }
+            $item = $this->itemFor($ing);
+            [$qty, $qtyUnit] = $this->quantityFor($ing, $perServing, $people);
+            if (! $item && in_array(ItemText::normalize($ing->ingredient_name), self::NOT_STOCKED, true)) {
+                continue;
+            }
+            if (! $item || $qty === null) {
+                $unlinked[] = trim($ing->ingredient_name.($item ? ' (no quantity per person)' : ''));
+
+                continue;
+            }
+            $u = $this->units->normalize($qtyUnit);
+            if ($u && ! $this->units->canConvert($item, $u)) {   // e.g. recipe in kg, stock counted in pieces: never guess
+                $unlinked[] = "{$ing->ingredient_name} (recipe says ".round($qty, 3)." {$u}, stock is in {$item->unit})";
+
+                continue;
+            }
+            $q = $this->units->toBase($item, $qty, $u);
+            $key = $item->id;
+            $lines[$key] ??= ['inventory_item_id' => $item->id, 'quantity' => 0.0, 'unit' => $item->unit];
+            $lines[$key]['quantity'] = round($lines[$key]['quantity'] + $q, 3);
+        }
+
+        return ['lines' => array_values($lines), 'unlinked' => $unlinked];
+    }
+
+    /**
+     * Which recipe a typed preparation name means. The same name with another spelling of the same sounds is taken as that
+     * recipe; anything looser ("biriyani" → every biryani) is returned as choices, never picked for the user.
+     *
+     * @return array{recipe: ?Recipe, choices: list<string>}
+     */
+    public function findByTypedName(string $typed): array
+    {
+        // numbers count here: "Chicken" is not "Chicken 65"
+        $key = fn (?string $name) => ItemText::phonetic($name).'|'.preg_replace('/\D+/', '', (string) $name);
+        $words = fn (?string $name) => array_map([ItemText::class, 'skeleton'], explode(' ', ItemText::phonetic($name)));
+        if (ItemText::phonetic($typed) === '') {
+            return ['recipe' => null, 'choices' => []];
+        }
+        $recipes = Recipe::whereNull('superseded_at')->orderBy('name')->get(['id', 'name', 'name_ta']);
+        $same = $recipes->filter(fn ($r) => in_array($key($typed), [$key($r->name), $key($r->name_ta)], true));
+        if ($same->count() === 1) {
+            return ['recipe' => Recipe::find($same->first()->id), 'choices' => []];
+        }
+        $choices = $same->isNotEmpty() ? $same
+            : $recipes->filter(fn ($r) => ! array_diff($words($typed), $words($r->name.' '.$r->name_ta)));
+
+        return ['recipe' => null, 'choices' => $choices->pluck('name')->unique()->take(self::MAX_CHOICES)->values()->all()];
     }
 
     /** current recipe versions keyed by a spelling-insensitive name key (trailing version numbers ignored) */
@@ -166,16 +229,5 @@ class HallOrderPrefillService
         }
 
         return [null, null];
-    }
-
-    /** quantity_per_guest is stored in the stock unit; batch quantities are in the ingredient's unit */
-    private function inStockUnit(InventoryItem $item, float $qty, ?string $unit): array
-    {
-        $u = $this->units->normalize($unit);
-        if (! $u || $u === $item->unit || ! $this->units->canConvert($item, $u)) {
-            return [round($qty, 3), $u && in_array($u, $this->units->unitsFor($item), true) ? $u : $item->unit];
-        }
-
-        return [round($this->units->toBase($item, $qty, $u), 3), $item->unit];
     }
 }

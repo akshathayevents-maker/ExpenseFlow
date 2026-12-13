@@ -51,6 +51,9 @@
 .mrh-note .bi-magic{color:var(--ef-gold)}
 .mrh-note .--warn{color:#7D5218}
 .mrh-note a{font-weight:700}
+.mrp-choices{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mrp-choices span{flex:1 0 100%;font-weight:800}
+.mrp-choices .ic-btn{min-height:44px;white-space:normal;text-align:left}
 .mrp-list{display:grid;gap:8px;margin-bottom:12px}
 .mrp-head,.mrp-row{display:grid;grid-template-columns:minmax(0,1fr) 116px 44px;gap:8px;align-items:start}
 .mrp-head{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--ef-muted)}
@@ -370,37 +373,60 @@ form[data-ic-form] .ic-sticky .ic-btn:not(.ic-btn--gold){order:2}
 
     /* ── Preparation = standard recipe → load its materials for the people count ── */
     const RECIPES = @json($recipeNames->mapWithKeys(fn ($r) => [mb_strtolower($r->name) => $r->id]));
-    const STD_URL = @json(route('inventory.standards.index'));
     const LINES_URL = @json(route('inventory.material-requests.recipe-lines'));
     let autoGrid = false, seq = 0, tmr;
     document.querySelector('[data-ic-grid], .ic-grid')?.addEventListener('input', () => { autoGrid = false; });
     function loadRecipes() { clearTimeout(tmr); tmr = setTimeout(doLoad, 350); }
+    const tell = html => { note.innerHTML = html; note.hidden = false; };
+    const warn = t => '<div><span class="--warn">' + t + '</span></div>';
     async function doLoad() {
-        const want = rows().map(r => ({id: RECIPES[r.querySelector('[data-prep-name]').value.trim().toLowerCase()], name: r.querySelector('[data-prep-name]').value.trim(), people: parseInt(r.querySelector('[data-prep-people]').value, 10) || 0}))
-            .filter(x => x.id && x.people > 0);
-        const missing = rows().map(r => r.querySelector('[data-prep-name]').value.trim()).filter(n => n && !RECIPES[n.toLowerCase()]);
-        if (!want.length) return;
+        const typed = rows().map(r => ({row: r, name: r.querySelector('[data-prep-name]').value.trim(), people: parseInt(r.querySelector('[data-prep-people]').value, 10) || 0})).filter(x => x.name);
+        const want = typed.filter(x => x.people > 0);
+        const noPeople = typed.filter(x => !x.people).map(x => x.name);
+        const askPeople = noPeople.length ? warn('<i class="bi bi-people"></i> Enter the number of people for ' + esc(noPeople.join(', ')) + ' to list its materials.') : '';
         const my = ++seq;
-        const res = await Promise.all(want.map(w => fetch(LINES_URL + '?recipe_id=' + w.id + '&guest_count=' + w.people, {headers: {Accept: 'application/json'}}).then(r => r.ok ? r.json() : {lines: []}).catch(() => ({lines: []}))));
+        if (!want.length) { if (askPeople) tell(askPeople); return; }
+        const res = await Promise.all(want.map(w => {
+            const id = RECIPES[w.name.toLowerCase()];
+            return fetch(LINES_URL + '?' + (id ? 'recipe_id=' + id : 'name=' + encodeURIComponent(w.name)) + '&guest_count=' + w.people, {headers: {Accept: 'application/json'}})
+                .then(r => r.ok ? r.json() : {failed: true}).catch(() => ({failed: true}));
+        }));
         if (my !== seq) return;
         const merged = new Map();
-        res.forEach((d, i) => (d.lines || []).forEach(l => {
+        res.forEach(d => (d.lines || []).forEach(l => {
             const k = l.inventory_item_id + '|' + l.unit, m = merged.get(k);
-            if (m) { m.quantity = +(m.quantity + l.quantity).toFixed(3); m.from.push(want[i].name); }
-            else merged.set(k, {...l, from: [want[i].name]});
+            if (m) { m.quantity = +(m.quantity + l.quantity).toFixed(3); m.from.push(d.recipe); }
+            else merged.set(k, {...l, from: [d.recipe]});
         }));
-        const lines = [...merged.values()].map(l => ({...l, note: 'From recipe: ' + l.from.join(', ')}));
-        const noStd = want.filter((w, i) => !(res[i].lines || []).length).map(w => w.name);
+        const lines = [...merged.values()].map(l => ({...l, note: 'From recipe: ' + [...new Set(l.from)].join(', ')}));
+        const pick = f => want.filter((w, i) => f(res[i])).map(w => w.name);
+        const failed = pick(d => d.failed), missing = pick(d => !d.failed && !d.recipe && !d.choices?.length), empty = pick(d => d.recipe && !d.lines.length);
+        const unchecked = [...new Set(res.filter(d => d.recipe && d.lines.length && !d.checked).map(d => d.recipe))];
+        const byHand = [...new Set(res.flatMap(d => d.unlinked || []))];
+        const extra = askPeople
+            + (unchecked.length ? warn('<i class="bi bi-exclamation-triangle"></i> Not checked by the kitchen yet: ' + esc(unchecked.join(', ')) + '. Please check the quantities before sending.') : '')
+            + (byHand.length ? warn('Add by hand: ' + esc(byHand.join('; '))) : '')
+            + (empty.length ? warn('The recipe has no quantities: ' + esc(empty.join(', ')) + '. Add its materials below.') : '')
+            + (missing.length ? warn('No recipe found for ' + esc(missing.join(', ')) + '. Add its materials below.') : '')
+            + (failed.length ? warn('Could not load the recipe for ' + esc(failed.join(', ')) + '. Check the internet and try again.') : '');
+        // a name that fits several recipes: the user picks, we never guess
+        const addChoices = () => want.forEach((w, i) => {
+            if (!res[i].choices?.length) return;
+            const box = document.createElement('div');
+            box.className = 'mrp-choices';
+            box.innerHTML = '<span>Which “' + esc(w.name) + '”?</span>' + res[i].choices.map(c => '<button type="button" class="ic-btn ic-btn--sm">' + esc(c) + '</button>').join('');
+            box.querySelectorAll('button').forEach((b, n) => b.onclick = () => { w.row.querySelector('[data-prep-name]').value = res[i].choices[n]; summarise(); doLoad(); });
+            note.prepend(box);
+        });
         const grid = window.icGrids?.request; if (!grid) return;
         if (!lines.length) {
-            note.innerHTML = '<div><span class="--warn"><i class="bi bi-info-circle"></i> ' + esc(noStd.join(', ')) + ': recipe found, but no per-person quantities are set yet — add materials below, or set them in <a href="' + esc(STD_URL) + '" target="_blank" rel="noopener">Recipe standards</a>.</span></div>';
-            note.hidden = false; return;
+            if (autoGrid && !failed.length) grid.setLines([]);   // do not leave the previous recipe's materials under a new name
+            tell(extra); addChoices(); return;
         }
         const say = applied => {
-            note.innerHTML = '<div><i class="bi bi-magic"></i> <b>' + (applied ? 'Materials loaded from recipes' : 'Recipe quantities ready') + ':</b> ' + want.map(w => esc(w.name) + ' × ' + w.people).join(', ') + '. Check and edit as needed.</div>'
-                + (noStd.length ? '<div><span class="--warn">No per-person quantities yet: ' + esc(noStd.join(', ')) + ' — add their materials below.</span></div>' : '')
-                + (missing.length ? '<div><span class="--warn">No standard recipe: ' + esc(missing.join(', ')) + ' — add their materials below.</span></div>' : '');
-            note.hidden = false;
+            tell('<div><i class="bi bi-magic"></i> <b>' + (applied ? 'Materials loaded from recipes' : 'Recipe quantities ready') + ':</b> '
+                + want.filter((w, i) => res[i].lines?.length).map(w => esc(w.name) + ' × ' + w.people).join(', ') + '. Check and edit as needed.</div>' + extra);
+            addChoices();
         };
         if (!grid.filledCount() || autoGrid) { grid.setLines(lines); autoGrid = true; say(true); return; }
         say(false);

@@ -68,3 +68,41 @@ it('needs request rights and ignores cancelled orders', function () {
     $this->getJson(route('inventory.material-requests.hall-prefill', prefillBooking('')))->assertOk()
         ->assertJsonPath('preparations', [])->assertJsonPath('lines', [])->assertJsonPath('has_menu', false);
 });
+
+it('lists the materials of a recipe that only has batch quantities', function () {
+    $rice = icItem('Basmati Rice', 'kg');
+    $chilli = icItem('Red Chilli Powder', 'kg');
+    $oil = icItem('Oil', 'litre');
+    $banana = icItem('Banana', 'piece');
+    $r = prefillRecipe('Chicken Biryani', 100, 'people', [
+        ['inventory_item_id' => $rice->id, 'ingredient_name' => 'Basmati Rice', 'quantity_per_batch' => 10, 'unit' => 'kg'],
+        ['inventory_item_id' => $chilli->id, 'ingredient_name' => 'Red Chilli Powder', 'quantity_per_batch' => 200, 'unit' => 'gram'],
+        // a per-person standard wins over the batch quantity
+        ['inventory_item_id' => $oil->id, 'ingredient_name' => 'Oil', 'quantity_per_batch' => 9, 'unit' => 'litre', 'quantity_per_guest' => 0.02],
+        ['inventory_item_id' => $banana->id, 'ingredient_name' => 'Banana', 'quantity_per_batch' => 2, 'unit' => 'kg'],
+        ['ingredient_name' => 'Water', 'quantity_per_batch' => 15, 'unit' => 'litre'],
+        ['ingredient_name' => 'Unknown spice', 'quantity_per_batch' => 1, 'unit' => 'kg'],
+    ]);
+    $r->update(['is_active' => false]);   // imported recipes wait for the kitchen's check but can still be used here
+
+    $d = $this->actingAs(icUser())->getJson(route('inventory.material-requests.recipe-lines', ['recipe_id' => $r->id, 'guest_count' => 50]))
+        ->assertOk()->assertJsonPath('recipe', 'Chicken Biryani')->assertJsonPath('checked', false)->json();
+
+    expect(collect($d['lines'])->mapWithKeys(fn ($l) => [$l['inventory_item_id'] => [$l['quantity'], $l['unit']]])->all())->toEqual([
+        $rice->id => [5.0, 'kg'], $chilli->id => [0.1, 'kg'], $oil->id => [1.0, 'litre'],
+    ])->and($d['unlinked'])->toBe(['Banana (recipe says 1 kg, stock is in piece)', 'Unknown spice']);
+});
+
+it('finds a recipe by a differently spelled name and never guesses between several', function () {
+    foreach (['Chicken Biryani', 'Egg Biryani', 'Chicken 65', 'Sambar', 'Sakkarai Pongal'] as $n) {
+        prefillRecipe($n, 100, 'people', []);
+    }
+    $ask = fn ($name) => $this->actingAs(icUser())->getJson(route('inventory.material-requests.recipe-lines', ['name' => $name, 'guest_count' => 10]))->assertOk()->json();
+
+    expect($ask('Biriyani'))->toMatchArray(['recipe' => null, 'choices' => ['Chicken Biryani', 'Egg Biryani']])
+        ->and($ask('chiken briyani')['choices'])->toBe(['Chicken Biryani'])
+        ->and($ask('Chicken'))->toMatchArray(['recipe' => null, 'choices' => ['Chicken 65', 'Chicken Biryani']])
+        ->and($ask('sakarai pongal')['recipe'])->toBe('Sakkarai Pongal')
+        ->and($ask('Pizza'))->toMatchArray(['recipe' => null, 'choices' => []]);
+    $this->getJson(route('inventory.material-requests.recipe-lines', ['guest_count' => 10]))->assertStatus(422);
+});
