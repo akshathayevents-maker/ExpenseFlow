@@ -101,3 +101,21 @@ it('shows a linked bill read-only with only the purchase action', function () {
         ->not->toContain('id="btnAddRow"')
         ->not->toContain('id="rerunOcrForm"');
 })->skip(fn () => Schema::hasColumn('inventory_bill_uploads', 'purchase_id') === false, 'no purchase_id column');
+
+it('lists bills as rows with status tiles and filters by supplier in any letter case', function () {
+    $this->actingAs(icUser('admin'));
+    $open = reviewBill(['vendor_name' => 'SRI LAKSHMI', 'invoice_number' => 'SM-9']);
+    $done = reviewBill(['vendor_name' => 'DP Stores', 'invoice_number' => 'DP-7', 'status' => 'converted',
+        'purchase_id' => \App\Models\Purchase::create(['purchase_date' => now()->toDateString(), 'supplier_name' => 'DP Stores', 'status' => 'approved', 'created_by' => auth()->id()])->id]);
+
+    $html = $this->get(route('admin.inventory.bills.index'))->assertOk()->getContent();
+    expect($html)->toContain('SM-9')->toContain('DP-7')->toContain('Inventory items')
+        ->toContain(route('admin.inventory.bills.index', ['status' => 'review_pending']))
+        ->toContain('data-confirm-title="Delete this bill?"')
+        ->not->toContain('return confirm(')
+        ->not->toContain('<table')
+        ->and(substr_count($html, 'action="'.route('admin.inventory.bills.destroy', $done).'"'))->toBe(0);   // linked to a purchase
+
+    $this->get(route('admin.inventory.bills.index', ['vendor' => 'lakshmi']))->assertSee('SM-9')->assertDontSee('DP-7');
+    $this->get(route('admin.inventory.bills.index', ['status' => 'failed']))->assertSee('No bills match');
+});

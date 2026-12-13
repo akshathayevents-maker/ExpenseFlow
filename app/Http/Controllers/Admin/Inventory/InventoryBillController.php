@@ -30,18 +30,20 @@ class InventoryBillController extends Controller
 
     public function index(Request $request): View
     {
-        $query = InventoryBillUpload::with('uploader')->latest();
+        $query = InventoryBillUpload::with('uploader')->withCount('items')->latest();
 
         if ($status = $request->input('status')) {
             $query->where('status', $status);
         }
         if ($vendor = $request->input('vendor')) {
-            $query->where('vendor_name', 'like', "%{$vendor}%");
+            $query->whereLike('vendor_name', "%{$vendor}%");   // any letter case, on PostgreSQL too
         }
 
         $bills = $query->paginate(20)->withQueryString();
 
-        return view('admin.inventory.bills.index', compact('bills'));
+        $counts = InventoryBillUpload::selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        return view('admin.inventory.bills.index', compact('bills', 'counts'));
     }
 
     // ─── Store (upload + run OCR) ─────────────────────────────────────────────

@@ -44,7 +44,7 @@
 .mr-step .ic-tabs .ic-tab.--on .bi{color:var(--acc)}
 .mr-step .ic-tabs[role=radiogroup]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;margin-bottom:12px;max-width:520px}
 .mr-step .ic-tabs[role=radiogroup] .ic-tab{justify-content:center;margin:0}
-@media (max-width:479.98px){.mr-step .ic-tabs[role=radiogroup] .ic-tab{flex-direction:column;gap:2px;font-size:.78rem;padding:6px 4px;min-height:56px !important}}
+@media (max-width:479.98px){.mr-step .ic-tabs[role=radiogroup] .ic-tab{flex-direction:column;gap:2px;font-size:.78rem;padding:6px 4px;min-height:56px !important;border-radius:14px;text-align:center;line-height:1.2}}
 .mr-step .ic-fields{padding:12px;border-radius:12px;background:var(--ef-bg-subtle)}
 .mrh-note{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px solid rgba(184,137,62,.35);background:rgba(184,137,62,.08);border-radius:12px;font-size:.86rem;line-height:1.4;color:var(--ef-ink)}
 .mrh-note[hidden]{display:none}
@@ -64,6 +64,18 @@
 .mrp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .mrp-sum{font-size:.84rem;color:var(--ef-muted)}
 @media (max-width:359.98px){.mrp-head,.mrp-row{grid-template-columns:minmax(0,1fr) 96px 44px}}
+/* Phones (and phones held sideways): nothing floats over the form. Steps strip stays at the top of the page, buttons come after the last field. */
+@media (max-width:767.98px),(max-height:520px){
+.mr-track{position:static}
+.mr-step{scroll-margin-top:72px}
+form[data-ic-form] .ic-sticky{position:static;border:1px solid var(--ef-border);border-radius:14px;box-shadow:var(--ef-shadow);padding:14px}
+}
+@media (max-width:767.98px){.mr-step{scroll-margin-top:12px}.mr-step .ic-item-input{scroll-margin-top:34px}}
+@media (max-width:639.98px){
+form[data-ic-form] .ic-sticky .ic-btn{flex:1 1 100%;min-height:50px}
+form[data-ic-form] .ic-sticky .ic-btn--gold{order:1}
+form[data-ic-form] .ic-sticky .ic-btn:not(.ic-btn--gold){order:2}
+}
 </style>
 @endpush
 <div class="ic-wrap" style="max-width:960px">
@@ -416,7 +428,9 @@
         const d1 = !!forTxt.trim();
         const preps = rows().filter(r => r.querySelector('[data-prep-name]').value.trim()).length;
         const d2 = !!date.value && (src === 'other' || preps > 0);
-        const items = parseInt(document.getElementById('icRows').textContent, 10) || 0;
+        // only rows with an item count — the blank starter rows do not
+        const items = [...document.querySelectorAll('form[data-ic-form] [data-f=inventory_item_id]')].filter(i => i.value || i.closest('.ic-row')?.querySelector('.ic-item-input')?.value.trim()).length;
+        document.getElementById('icRows').textContent = items;
         [[1, d1, d1 ? forTxt : 'not chosen'], [2, d2, preps ? preps + ' dish' + (preps > 1 ? 'es' : '') + (maxPeople() ? ' · ' + maxPeople() + ' ppl' : '') : (date.value ? 'needed ' + date.value : '—')], [3, items > 0, items ? items + ' item' + (items > 1 ? 's' : '') : 'none yet']]
             .forEach(([n, done, sub]) => { const t = tk(n); t.classList.toggle('--done', done); t.querySelector('[data-tk-s]').textContent = sub; });
         const bf = document.querySelector('[data-bar-for]');
@@ -425,9 +439,13 @@
     document.querySelector('form[data-ic-form]').addEventListener('input', track);
     document.querySelector('form[data-ic-form]').addEventListener('change', track);
     document.addEventListener('ic-grid-total', () => setTimeout(track, 0));
+    // Phone: bring the item box to the top so its search list is visible above the keyboard
+    document.getElementById('mrStep3').addEventListener('focusin', e => {
+        if (!e.target.matches('.ic-item-input') || !window.matchMedia('(max-width:767.98px)').matches) return;
+        setTimeout(() => { if (document.activeElement === e.target) e.target.scrollIntoView({block: 'start', behavior: 'smooth'}); }, 250);
+    });
     track();
     document.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => window.icGrids?.request?.addItem(b.dataset.quick)));
-    document.addEventListener('ic-grid-total', e => { if (e.detail.mode === 'request') document.getElementById('icRows').textContent = e.detail.rows; });
     document.getElementById('recipeSuggest')?.addEventListener('change', e => {
         if (!e.target.value) return;
         const u = new URL(window.location.href);

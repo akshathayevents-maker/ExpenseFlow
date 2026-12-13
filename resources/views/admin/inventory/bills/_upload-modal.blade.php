@@ -38,6 +38,7 @@
                         </div>
                     </div>
 
+                    <div id="billFileError" role="alert" hidden style="background:rgba(220,53,69,.08);border:1px solid rgba(220,53,69,.2);border-radius:var(--ef-radius);padding:8px 14px;margin-bottom:12px;font-size:.86rem;color:var(--ef-danger)"></div>
                     @error('bill_file')
                         <div style="background:rgba(220,53,69,.08);border:1px solid rgba(220,53,69,.2);border-radius:var(--ef-radius);padding:8px 14px;margin-bottom:12px;font-size:.86rem;color:var(--ef-danger)">
                             {{ $message }}
@@ -90,13 +91,16 @@
 
     function handleFile(file) {
         if (!file) return;
+        const err = document.getElementById('billFileError');
+        const reject = msg => { err.textContent = msg; err.hidden = false; input.value = ''; submitBtn.disabled = true; };
+        err.hidden = true;
         const allowed = ['image/jpeg', 'image/png', 'application/pdf'];
         if (!allowed.includes(file.type)) {
-            alert('Unsupported file type. Please upload a JPG, PNG, or PDF.');
+            reject('This file type is not supported. Choose a JPG, PNG or PDF.');
             return;
         }
         if (file.size > 10 * 1024 * 1024) {
-            alert('File too large. Maximum size is 10 MB.');
+            reject('This file is too large. The limit is 10 MB.');
             return;
         }
 

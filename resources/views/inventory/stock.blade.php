@@ -92,6 +92,7 @@
 .st-search input:focus{outline:none;border-color:var(--ef-gold)}
 .st-clear{position:absolute;right:2px;top:2px;width:40px;height:40px;border:0;background:none;color:var(--ef-faint);border-radius:10px;cursor:pointer}
 .st-clear[hidden]{display:none}
+.st-search input::-webkit-search-cancel-button{display:none}
 .st-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:8px}
 .st-cats::-webkit-scrollbar{display:none}
 .st-cat{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--ef-border);background:var(--ef-surface);color:var(--ef-ink-2);font-weight:700;font-size:.8rem;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
@@ -171,6 +172,28 @@
 .st-help dl{margin:4px 0 10px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
 .st-help dt{font-weight:700;color:var(--ef-ink)}
 .st-help dd{margin:0}
+
+/* Phones: nothing floats. Search sits under the title; while searching, shortcuts and tiles step aside so results follow the box.
+   display:contents lifts the search block out of the panel so it can be ordered above the tiles. */
+@media (max-width:767.98px),(max-height:520px){.st-stick{position:static}}
+@media (max-width:767.98px){
+  .st-page{gap:12px}
+  .st-head,.st-body,.st-panel{display:contents}
+  .st-page>*,.st-body>*,.st-panel>*{min-width:0}
+  .st-head>div:first-child{order:-5;flex:none!important}
+  .st-stick{order:-4;border:1px solid var(--ef-border);border-top:3px solid var(--ef-gold);border-radius:14px;box-shadow:0 1px 2px rgba(19,17,16,.04)}
+  .st-head-act{order:-3;width:100%;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .st-head-act .st-btn{flex-direction:row;gap:6px;min-height:44px;padding:5px 6px;font-size:.76rem;line-height:1.15;white-space:normal}
+  .st-head-act .st-btn:nth-child(5){grid-column:span 2}
+  .st-tiles{order:-2}
+  .st-search input{min-height:48px}
+  .st-clear{top:4px}
+  .st-cat{min-height:40px}
+  .st-list,.st-empty{border:1px solid var(--ef-border);border-radius:14px;background:var(--ef-surface);overflow:hidden}
+  .st-list:not(:has(>.st-item:not([hidden]))){display:none}
+  .st-page:has([data-q]:not(:placeholder-shown)) :is(.st-head-act,.st-tiles){display:none}
+}
+@media (max-width:359.98px){.st-head-act .st-btn .bi{display:none}}
 </style>
 @endpush
 
