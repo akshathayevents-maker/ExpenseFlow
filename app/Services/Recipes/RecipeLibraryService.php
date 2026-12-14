@@ -37,6 +37,8 @@ class RecipeLibraryService
     }
 
     /**
+     * Name-only placeholders do not count: the starter import and the AI generator fill them in (createDraft).
+     *
      * @return array{exact: ?Recipe, similar: ?Recipe} exact = same dish (skip), similar = probable duplicate (flag)
      */
     public function findDuplicate(string $name, ?int $exceptId = null): array
@@ -46,7 +48,8 @@ class RecipeLibraryService
             return ['exact' => null, 'similar' => null];
         }
         $candidates = Recipe::where('verification_status', '!=', 'archived')->whereNull('superseded_at')
-            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))->get(['id', 'name']);
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->whereNotIn('id', Recipe::nameOnly()->select('id'))->get(['id', 'name']);
         $exact = null;
         $similar = null;
         $best = 0;
@@ -93,6 +96,35 @@ class RecipeLibraryService
         return Recipe::where('verification_status', '!=', 'archived')->whereNull('superseded_at')->orderBy('name')->pluck('name')->all();
     }
 
+    // ── name-only placeholder ───────────────────────────────────────────────
+
+    /**
+     * "Add to recipes" for a dish typed elsewhere (meal plan): saves just the name, switched off and waiting for review,
+     * so the full recipe can be written and verified later. A dish that already has a recipe returns that one.
+     */
+    public function addNameOnly(string $name, User $user): Recipe
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', $name));
+        $key = self::nameKey($name);
+        if ($key === '') {
+            throw new RuntimeException('Type the dish name first.');
+        }
+        $same = Recipe::whereNull('superseded_at')->get()->filter(fn ($r) => self::nameKey($r->name) === $key);
+        if ($found = $same->firstWhere('verification_status', '!=', 'archived')) {
+            return $found;
+        }
+        if ($same->isNotEmpty()) {
+            throw new RuntimeException('"'.$same->first()->name.'" is in the archived recipes. Restore it there instead.');
+        }
+        $recipe = Recipe::create([
+            'name' => $name, 'yield_per_batch' => 100, 'yield_unit' => 'people', 'is_active' => false,
+            'created_by' => $user->id, 'source' => 'manual', 'verification_status' => 'needs_review',
+        ]);
+        $this->audit->log('created', 'recipe', $recipe->id, $recipe->name, [], ['name_only' => true]);
+
+        return $recipe;
+    }
+
     // ── create from AI ──────────────────────────────────────────────────────
 
     /** Saves a validated AI recipe as an inactive, unverified recipe with ingredients mapped to stock items where confident. */
@@ -114,7 +146,10 @@ class RecipeLibraryService
                 throw new DuplicateRecipe($dup['exact']);
             }
             $unmapped = 0;
-            $recipe = Recipe::create([
+            $placeholder = Recipe::nameOnly()->whereNull('superseded_at')->lockForUpdate()->get()
+                ->first(fn ($p) => self::nameKey($p->name) === self::nameKey($r['name']));
+            $recipe = $placeholder ?? new Recipe;
+            $recipe->fill([
                 'name' => $r['name'], 'name_ta' => $r['name_ta'] ?? null, 'category' => $r['category'],
                 'kitchen_notes' => $r['kitchen_notes'] ?? null, 'kitchen_notes_ta' => $r['kitchen_notes_ta'] ?? null, 'cuisine' => $r['cuisine'], 'food_type' => $r['food_type'],
                 'description' => $r['description'], 'yield_per_batch' => $r['yield_per_batch'], 'yield_unit' => $r['yield_unit'],
@@ -125,7 +160,7 @@ class RecipeLibraryService
                 'generation_item_id' => $item?->id,
                 'duplicate_of_id' => $dup['similar']?->id,
                 'ai_meta' => $meta,
-            ]);
+            ])->save();
             foreach ($r['ingredients'] as $n => $ing) {
                 $match = $this->matcher->best($ing['ingredient_name']);
                 $ok = $this->matcher->isAutoAcceptable($match);

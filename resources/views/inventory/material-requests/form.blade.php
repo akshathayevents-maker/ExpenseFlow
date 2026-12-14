@@ -316,6 +316,8 @@ form[data-ic-form] .ic-sticky .ic-btn:not(.ic-btn--gold){order:2}
         if (d.recipes.length) parts.push('<i class="bi bi-magic"></i> <b>' + (applied ? 'Filled from recipes' : 'Recipe quantities ready') + ':</b> ' +
             d.recipes.map(r => esc(r.menu) + (r.menu !== r.recipe ? ' → ' + esc(r.recipe) : '') + ' × ' + r.people).join(', ') + '. Check and edit as needed.');
         if (d.no_recipe.length) parts.push('<span class="--warn">No recipe yet: ' + esc(d.no_recipe.join(', ')) + ' — add their materials below.</span>');
+        if (d.no_ingredients?.length) parts.push('<span class="--warn">Recipe has no ingredients yet: ' + esc(d.no_ingredients.join(', ')) + ' — add their materials below.</span>');
+        if (d.unchecked?.length) parts.push('<span class="--warn">Not checked by the kitchen yet: ' + esc(d.unchecked.join(', ')) + '. Please check the quantities before sending.</span>');
         if (d.unlinked.length) parts.push('<span class="--warn">Pick by hand (not matched to a stock item): ' + esc(d.unlinked.join('; ')) + '</span>');
         if (!d.has_menu) parts.push('<span class="--warn">This order has no final menu yet. <a href="' + esc(d.menu_url) + '" target="_blank" rel="noopener">Add the menu</a> to get preparations and recipe quantities filled in.</span>');
         note.innerHTML = parts.map(p => '<div>' + p + '</div>').join('');

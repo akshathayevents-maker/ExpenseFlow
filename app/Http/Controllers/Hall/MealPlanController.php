@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\MealPlan;
 use App\Models\MenuItem;
 use App\Models\Recipe;
+use App\Services\Inventory\HallOrderPrefillService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -110,11 +112,22 @@ class MealPlanController extends Controller
         return redirect()->route('hall.meal-plans.index')->with('success', 'Meal plan updated.');
     }
 
+    /** Which recipe each typed dish would use for materials (JSON, nothing saved). */
+    public function matchRecipes(Request $request, HallOrderPrefillService $prefill): JsonResponse
+    {
+        $d = $request->validate(['names' => ['required', 'array', 'max:'.MealPlan::MAX_ITEMS], 'names.*' => ['required', 'string', 'max:150']]);
+
+        return response()->json(['dishes' => array_map(fn ($m) => $m + [
+            'show_url' => $m['recipe_id'] ? route('kitchen.recipes.show', $m['recipe_id']) : null,
+            'edit_url' => $m['recipe_id'] ? route('kitchen.recipes.edit', $m['recipe_id']) : null,
+        ], $prefill->matchDishes($d['names']))]);
+    }
+
     /** dish names for the typing suggestions: menu catalogue, recipes and dishes already used in other plans */
     private function dishSuggestions(): array
     {
         return collect(MenuItem::orderBy('item_en')->pluck('item_en'))
-            ->merge(Recipe::where('is_active', true)->whereNull('superseded_at')->pluck('name'))
+            ->merge(Recipe::where('verification_status', '!=', 'archived')->whereNull('superseded_at')->pluck('name'))
             ->merge(MealPlan::get()->flatMap->dishList())
             ->map(fn ($n) => trim((string) $n))->filter()->unique(fn ($n) => mb_strtolower($n))->sort()->values()->take(500)->all();
     }

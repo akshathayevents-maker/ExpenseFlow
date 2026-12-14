@@ -106,3 +106,16 @@ it('finds a recipe by a differently spelled name and never guesses between sever
         ->and($ask('Pizza'))->toMatchArray(['recipe' => null, 'choices' => []]);
     $this->getJson(route('inventory.material-requests.recipe-lines', ['guest_count' => 10]))->assertStatus(422);
 });
+
+it('uses an unchecked recipe for its own name with a warning, never as a near match', function () {
+    $flour = icItem('Wheat Flour', 'kg');
+    $ing = [['inventory_item_id' => $flour->id, 'ingredient_name' => 'Wheat Flour', 'quantity_per_batch' => 5, 'unit' => 'kg']];
+    prefillRecipe('Poori', 100, 'people', $ing)->update(['is_active' => false, 'verification_status' => 'needs_review']);
+    prefillRecipe('Masala Chapati', 100, 'people', $ing)->update(['is_active' => false, 'verification_status' => 'needs_review']);
+    prefillRecipe('Elaneer Payasam', 100, 'people', [])->update(['is_active' => false, 'verification_status' => 'needs_review']);
+
+    $d = $this->actingAs(icUser())->getJson(route('inventory.material-requests.hall-prefill', prefillBooking("poori\nChapati\nElaneer Payasam")))->assertOk()->json();
+
+    expect($d['lines'])->toHaveCount(1)->and($d['lines'][0]['quantity'])->toEqual(10)
+        ->and($d['unchecked'])->toBe(['Poori'])->and($d['no_recipe'])->toBe(['Chapati'])->and($d['no_ingredients'])->toBe(['Elaneer Payasam']);
+});

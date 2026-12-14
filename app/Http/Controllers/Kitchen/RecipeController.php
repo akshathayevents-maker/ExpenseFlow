@@ -8,6 +8,7 @@ use App\Models\Recipe;
 use App\Models\RecipeIngredient;
 use App\Models\RecipeSop;
 use App\Services\Recipes\RecipeLibraryService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -94,6 +95,19 @@ class RecipeController extends Controller
 
         return redirect()->route('kitchen.recipes.index')
             ->with('success', 'Recipe "'.$data['name'].'" created successfully.');
+    }
+
+    /** "Add to recipes" next to a dish (JSON): saves the name now, the recipe is written and verified later. */
+    public function quickAdd(Request $request, RecipeLibraryService $library): JsonResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:150']]);
+        try {
+            $recipe = $library->addNameOnly($data['name'], $request->user());
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['id' => $recipe->id, 'name' => $recipe->name], $recipe->wasRecentlyCreated ? 201 : 200);
     }
 
     // ── Show ───────────────────────────────────────────────────────────────────

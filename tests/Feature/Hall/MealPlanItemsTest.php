@@ -2,7 +2,9 @@
 
 use App\Models\HallBooking;
 use App\Models\MealPlan;
+use App\Models\Recipe;
 use App\Services\Inventory\HallMenuService;
+use App\Services\Recipes\RecipeLibraryService;
 
 function planPayload(array $extra = []): array
 {
@@ -46,4 +48,56 @@ it('validates dish names', function () {
     $this->actingAs(icUser('admin'))->post(route('hall.meal-plans.store'), planPayload(['items' => [str_repeat('x', 151)]]))
         ->assertSessionHasErrors('items.0');
     expect(MealPlan::count())->toBe(0);
+});
+
+it('shows which recipe each dish will use and adds a missing dish to the recipes by name', function () {
+    $admin = icUser('admin');
+    $rice = icItem('Rice', 'kg');
+    $mk = function (string $name, array $extra = [], bool $ingredients = true) use ($admin, $rice) {
+        $r = Recipe::create($extra + ['name' => $name, 'yield_per_batch' => 100, 'yield_unit' => 'people', 'is_active' => true, 'created_by' => $admin->id]);
+        if ($ingredients) {
+            $r->ingredients()->create(['inventory_item_id' => $rice->id, 'ingredient_name' => 'Rice', 'quantity_per_batch' => 10, 'unit' => 'kg', 'sort_order' => 0]);
+        }
+
+        return $r;
+    };
+    $mk('Upma', ['verification_status' => 'verified', 'verified_by' => $admin->id, 'verified_at' => now()]);
+    $mk('Poori', ['is_active' => false, 'verification_status' => 'needs_review']);
+    $mk('Chicken Biryani', ['is_active' => false, 'verification_status' => 'needs_review']);
+    $mk('Chicken 65', ['is_active' => false, 'verification_status' => 'needs_review']);
+    $mk('Old Dish', ['is_active' => false, 'verification_status' => 'archived']);
+    $ask = fn (array $names) => collect($this->postJson(route('hall.meal-plans.match-recipes'), ['names' => $names])->assertOk()->json('dishes'))->keyBy('name');
+
+    $this->actingAs(icUser('manager'));
+    $d = $ask(['upma', 'Rava Upma', 'poori', 'Biriyani', 'Chicken', 'Old Dish', 'Elaneer Payasam']);
+    expect($d->map(fn ($m) => $m['state'])->all())->toBe(['upma' => 'ready', 'Rava Upma' => 'ready', 'poori' => 'unchecked',
+        'Biriyani' => 'none', 'Chicken' => 'none', 'Old Dish' => 'none', 'Elaneer Payasam' => 'none'])
+        ->and($d['Biriyani']['similar'])->toBe(['Chicken Biryani'])      // offered, never picked for the user
+        ->and($d['Rava Upma']['recipe'])->toBe('Upma');
+
+    $this->postJson(route('kitchen.recipes.quick'), ['name' => ' Elaneer  Payasam '])->assertCreated()->assertJsonPath('name', 'Elaneer Payasam');
+    $this->postJson(route('kitchen.recipes.quick'), ['name' => 'elaneer payasam'])->assertOk();      // no second entry
+    $this->postJson(route('kitchen.recipes.quick'), ['name' => 'Old Dish'])->assertStatus(422);
+    $stub = Recipe::where('name', 'Elaneer Payasam')->sole();
+    expect($stub->is_active)->toBeFalse()->and($stub->verification_status)->toBe('needs_review')
+        ->and($ask(['Elaneer Payasam'])['Elaneer Payasam']['state'])->toBe('empty');
+    $this->get(route('kitchen.recipes.show', $stub))->assertOk();
+    $this->get(route('kitchen.recipes.edit', $stub))->assertOk();
+
+    $this->actingAs(icUser('employee'))->postJson(route('kitchen.recipes.quick'), ['name' => 'X'])->assertForbidden();
+    $this->postJson(route('hall.meal-plans.match-recipes'), ['names' => ['X']])->assertForbidden();
+});
+
+it('lets the starter import and AI fill in a name-only recipe instead of skipping the dish', function () {
+    $admin = icUser('admin');
+    $this->actingAs($admin);
+    $lib = app(RecipeLibraryService::class);
+    $stub = $lib->addNameOnly('Lemon Rice', $admin);
+    expect($lib->findDuplicate('Lemon Rice')['exact'])->toBeNull();
+
+    $full = $lib->createDraft(['name' => 'Lemon Rice', 'category' => null, 'cuisine' => null, 'food_type' => 'veg', 'description' => null, 'yield_per_batch' => 100, 'yield_unit' => 'people',
+        'prep_time_minutes' => 10, 'cook_time_minutes' => 20, 'ingredients' => [['ingredient_name' => 'Rice', 'quantity_per_batch' => 10, 'unit' => 'kg']],
+        'steps' => [['title' => 'Cook', 'instruction' => 'Cook the rice.']]], $admin, 'starter');
+    expect($full->id)->toBe($stub->id)->and(Recipe::count())->toBe(1)->and($full->ingredients)->toHaveCount(1)
+        ->and($lib->findDuplicate('Lemon Rice')['exact']?->id)->toBe($stub->id);
 });

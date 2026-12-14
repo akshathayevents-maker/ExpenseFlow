@@ -177,6 +177,13 @@ class Recipe extends Model
 
     // ── Scopes ─────────────────────────────────────────────────────────────────
 
+    /** Saved as a name only (e.g. "Add to recipes" on a meal plan): a placeholder nobody has written the recipe for yet. */
+    public function scopeNameOnly(Builder $query): Builder
+    {
+        return $query->where('source', 'manual')->where('is_active', false)->where('verification_status', 'needs_review')
+            ->whereDoesntHave('ingredients')->whereDoesntHave('sops');
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

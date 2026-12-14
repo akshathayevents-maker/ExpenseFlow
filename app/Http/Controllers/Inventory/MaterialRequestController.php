@@ -465,7 +465,7 @@ class MaterialRequestController extends Controller
             'mealTypes' => MealEntryItem::mealTypes(),
             'recipes' => Recipe::whereNull('superseded_at')->whereHas('ingredients', fn ($q) => $q->whereNotNull('quantity_per_guest'))->orderBy('name')->get(['id', 'name', 'version']),
             // every current recipe for the preparation autosuggest; fills materials from its standard or batch quantities
-            'recipeNames' => Recipe::whereNull('superseded_at')->orderBy('name')->get(['id', 'name', 'name_ta']),
+            'recipeNames' => Recipe::whereNull('superseded_at')->where('verification_status', '!=', 'archived')->orderBy('name')->get(['id', 'name', 'name_ta']),
             'suggestion' => $suggestion,
             'token' => (string) Str::uuid(),
             'today' => $today,

@@ -6,6 +6,7 @@ use App\Models\HallBooking;
 use App\Models\InventoryItem;
 use App\Models\Recipe;
 use App\Models\RecipeIngredient;
+use App\Services\Recipes\RecipeLibraryService;
 use App\Support\ItemText;
 use Illuminate\Support\Collection;
 
@@ -52,6 +53,8 @@ class HallOrderPrefillService
         $matched = [];
         $noRecipe = [];
         $unlinked = [];
+        $unchecked = [];
+        $noIngredients = [];
 
         foreach ($preparations as $p) {
             $recipe = $this->recipeFor($p['name'], $recipes);
@@ -59,6 +62,14 @@ class HallOrderPrefillService
                 $noRecipe[] = $p['name'];
 
                 continue;
+            }
+            if ($recipe->ingredients->isEmpty()) {
+                $noIngredients[] = $recipe->name;
+
+                continue;
+            }
+            if (! $recipe->isVerified()) {
+                $unchecked[] = $recipe->name;
             }
             $count = (int) ($p['people'] ?: $people);
             $materials = $this->materialsFor($recipe, $count);
@@ -84,6 +95,8 @@ class HallOrderPrefillService
             'lines' => array_values(array_map(fn ($l) => $l + ['from' => array_values(array_unique($l['from']))], $lines)),
             'recipes' => $matched,
             'no_recipe' => $noRecipe,
+            'no_ingredients' => array_values(array_unique($noIngredients)),
+            'unchecked' => array_values(array_unique($unchecked)),
             'unlinked' => array_values(array_unique($unlinked)),
             'menu_url' => route('hall.bookings.menu.edit', $b),
             'has_menu' => $menu->isNotEmpty(),
@@ -146,7 +159,7 @@ class HallOrderPrefillService
         if (ItemText::phonetic($typed) === '') {
             return ['recipe' => null, 'choices' => []];
         }
-        $recipes = Recipe::whereNull('superseded_at')->orderBy('name')->get(['id', 'name', 'name_ta']);
+        $recipes = Recipe::whereNull('superseded_at')->where('verification_status', '!=', 'archived')->orderBy('name')->get(['id', 'name', 'name_ta']);
         $same = $recipes->filter(fn ($r) => in_array($key($typed), [$key($r->name), $key($r->name_ta)], true));
         if ($same->count() === 1) {
             return ['recipe' => Recipe::find($same->first()->id), 'choices' => []];
@@ -157,17 +170,48 @@ class HallOrderPrefillService
         return ['recipe' => null, 'choices' => $choices->pluck('name')->unique()->take(self::MAX_CHOICES)->values()->all()];
     }
 
-    /** current recipe versions keyed by a spelling-insensitive name key (trailing version numbers ignored) */
+    /**
+     * What a hall order would find for each dish name, so a meal plan can show it while dishes are typed.
+     * state: ready (kitchen verified it) | unchecked | empty (name only, no ingredients) | none.
+     *
+     * @param  list<string>  $names
+     * @return list<array{name: string, state: string, recipe: ?string, recipe_id: ?int, similar: list<string>}>
+     */
+    public function matchDishes(array $names): array
+    {
+        $recipes = $this->recipeIndex();
+
+        return array_map(function ($name) use ($recipes) {
+            $r = $this->recipeFor($name, $recipes);
+
+            return [
+                'name' => $name,
+                'state' => match (true) {
+                    ! $r => 'none',
+                    $r->ingredients->isEmpty() => 'empty',
+                    default => $r->isVerified() ? 'ready' : 'unchecked',
+                },
+                'recipe' => $r?->name,
+                'recipe_id' => $r?->id,
+                'similar' => $r ? [] : $this->findByTypedName($name)['choices'],
+            ];
+        }, array_values($names));
+    }
+
+    /**
+     * Current recipes keyed by a spelling-insensitive name key (a trailing version number is ignored, "Chicken 65" is not).
+     * When two share a name: one with ingredients, then a switched-on one, then the newest version wins (keyBy keeps the last).
+     */
     private function recipeIndex(): Collection
     {
-        return Recipe::with('ingredients.inventoryItem')->where('is_active', true)->whereNull('superseded_at')
-            ->orderByDesc('version')->get()
-            ->keyBy(fn ($r) => $this->key($r->name));
+        return Recipe::with('ingredients.inventoryItem')->whereNull('superseded_at')->where('verification_status', '!=', 'archived')->get()
+            ->sortBy(fn ($r) => [(int) $r->ingredients->isNotEmpty(), (int) $r->is_active, $r->version, $r->id])
+            ->keyBy(fn ($r) => RecipeLibraryService::nameKey($r->name));
     }
 
     private function recipeFor(string $menuName, Collection $recipes): ?Recipe
     {
-        $k = $this->key($menuName);
+        $k = RecipeLibraryService::nameKey($menuName);
         if ($k === '') {
             return null;
         }
@@ -175,17 +219,11 @@ class HallOrderPrefillService
             return $recipes[$k];
         }
 
-        // "Rava Upma" ↔ recipe "Upma", "Ghee Pongal (special)" ↔ "Ghee Pongal": whole-word containment, longest recipe name wins
-        return $recipes->filter(fn ($r, $rk) => mb_strlen($rk) >= 3 && (
+        // "Rava Upma" ↔ recipe "Upma", "Ghee Pongal (special)" ↔ "Ghee Pongal": whole-word containment, longest recipe name
+        // wins. Only recipes the kitchen switched on: an unchecked recipe is used for its own name, never as a near match.
+        return $recipes->filter(fn ($r, $rk) => $r->is_active && mb_strlen($rk) >= 3 && (
             str_contains(" $k ", " $rk ") || str_contains(" $rk ", " $k ")
         ))->sortByDesc(fn ($r, $rk) => mb_strlen($rk))->first();
-    }
-
-    private function key(string $name): string
-    {
-        $name = preg_replace('/\(.*?\)|\bv(?:er(?:sion)?)?\s*\d+\b|\s+\d+$/iu', ' ', $name);
-
-        return trim(ItemText::phonetic($name));
     }
 
     private function itemFor(RecipeIngredient $ing): ?InventoryItem

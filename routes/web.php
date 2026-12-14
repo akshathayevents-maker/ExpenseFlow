@@ -390,6 +390,7 @@ Route::prefix('kitchen')->name('kitchen.')->middleware(['auth', 'verified', 'rol
     Route::post('recipes/{recipe}/ingredients/{ingredient}/map', [RecipeAiController::class, 'mapIngredient'])->name('recipes.map-ingredient');
     Route::get('recipes/create', [RecipeController::class, 'create'])->name('recipes.create');
     Route::post('recipes', [RecipeController::class, 'store'])->name('recipes.store');
+    Route::post('recipes/quick', [RecipeController::class, 'quickAdd'])->middleware('throttle:60,1')->name('recipes.quick');
     Route::get('recipes/{recipe}', [RecipeController::class, 'show'])->name('recipes.show');
     Route::get('recipes/{recipe}/print', [RecipeController::class, 'print'])->name('recipes.print');
     Route::get('recipes/{recipe}/edit', [RecipeController::class, 'edit'])->name('recipes.edit');
@@ -426,6 +427,7 @@ Route::prefix('hall')->name('hall.')->middleware(['auth', 'verified', 'role.hall
     Route::get('meal-plans', [MealPlanController::class, 'index'])->name('meal-plans.index');
     Route::get('meal-plans/create', [MealPlanController::class, 'create'])->name('meal-plans.create');
     Route::post('meal-plans', [MealPlanController::class, 'store'])->name('meal-plans.store');
+    Route::post('meal-plans/match-recipes', [MealPlanController::class, 'matchRecipes'])->middleware('throttle:120,1')->name('meal-plans.match-recipes');
     Route::get('meal-plans/{mealPlan}/edit', [MealPlanController::class, 'edit'])->name('meal-plans.edit');
     Route::put('meal-plans/{mealPlan}', [MealPlanController::class, 'update'])->name('meal-plans.update');
     Route::delete('meal-plans/{mealPlan}', [MealPlanController::class, 'destroy'])->name('meal-plans.destroy');
